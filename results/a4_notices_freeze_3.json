@@ -1,0 +1,23 @@
+{
+ "file": "data/v2/a4/notices_8.jsonl",
+ "sha256": "7882f2d871ec6c11961b3c0af660853b01ec1a8aaeb07684947cef90df18c4ea",
+ "notices": 15,
+ "hand_edits": [
+  "N05",
+  "N14",
+  "N10",
+  "N10",
+  "N10"
+ ],
+ "reviews": [
+  "results/a4_notices_review_6.xlsx",
+  "results/a4_notices_recheck_4.xlsx",
+  "results/a4_notices_review_unreviewed.xlsx"
+ ],
+ "replaced_reviews": {
+  "results/a4_notices_review_4.xlsx": "replaced by results/a4_notices_review_6.xlsx (2026-12-29): the author's own marks and comments, from scratch, on the frozen notices; the earlier round's marks and comments were drafted by an LLM and adopted by the author"
+ },
+ "frozen_by_run": "20261019T183852Z-05f0085d",
+ "previous_record": "a4_notices_freeze_2.json",
+ "run_id": "20261229T194938Z-edf27d10"
+}

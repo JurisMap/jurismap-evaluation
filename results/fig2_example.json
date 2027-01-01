@@ -1,0 +1,139 @@
+{
+ "description": "A fictitious infraction notice uploaded to the assistant (v2.7): its position on the served map and the 10 decisions the upload pre-selects (Figure 2, panel b).",
+ "notice_xy": [
+  5.461226463317871,
+  7.663381099700928
+ ],
+ "preselected": [
+  "750d9315ec0c0fd8",
+  "b87f4592128f41e1",
+  "7687c870668d2981",
+  "a0d96f4b20f718f2",
+  "6289064c40e44a18",
+  "d976e1fbc136dd74",
+  "75d69ec6b8934e80",
+  "0f685ed7ba87e8fd",
+  "cb7f5762d5996dc3",
+  "26f7142795842a59"
+ ],
+ "preselected_detail": [
+  {
+   "acordao_hash": "750d9315ec0c0fd8",
+   "similarity": 0.943352,
+   "outcome": "parcialmente_provido",
+   "xy": [
+    5.450802326202393,
+    7.673371315002441
+   ]
+  },
+  {
+   "acordao_hash": "b87f4592128f41e1",
+   "similarity": 0.93818,
+   "outcome": "nao_provido",
+   "xy": [
+    5.418874263763428,
+    7.632748126983643
+   ]
+  },
+  {
+   "acordao_hash": "7687c870668d2981",
+   "similarity": 0.938011,
+   "outcome": "parcialmente_provido",
+   "xy": [
+    5.443115711212158,
+    7.660165309906006
+   ]
+  },
+  {
+   "acordao_hash": "a0d96f4b20f718f2",
+   "similarity": 0.937739,
+   "outcome": "parcialmente_provido",
+   "xy": [
+    5.4592485427856445,
+    7.671889305114746
+   ]
+  },
+  {
+   "acordao_hash": "6289064c40e44a18",
+   "similarity": 0.934502,
+   "outcome": "parcialmente_provido",
+   "xy": [
+    5.83647346496582,
+    7.3843255043029785
+   ]
+  },
+  {
+   "acordao_hash": "d976e1fbc136dd74",
+   "similarity": 0.934248,
+   "outcome": "nao_provido",
+   "xy": [
+    5.428143501281738,
+    7.5734148025512695
+   ]
+  },
+  {
+   "acordao_hash": "75d69ec6b8934e80",
+   "similarity": 0.934033,
+   "outcome": "parcialmente_provido",
+   "xy": [
+    5.927552700042725,
+    7.329873085021973
+   ]
+  },
+  {
+   "acordao_hash": "0f685ed7ba87e8fd",
+   "similarity": 0.93176,
+   "outcome": "nao_provido",
+   "xy": [
+    5.581589221954346,
+    7.570241928100586
+   ]
+  },
+  {
+   "acordao_hash": "cb7f5762d5996dc3",
+   "similarity": 0.931582,
+   "outcome": "parcialmente_provido",
+   "xy": [
+    5.4251227378845215,
+    7.699169635772705
+   ]
+  },
+  {
+   "acordao_hash": "26f7142795842a59",
+   "similarity": 0.931556,
+   "outcome": "nao_provido",
+   "xy": [
+    5.903369903564453,
+    7.302380084991455
+   ]
+  }
+ ],
+ "preselected_outcomes": {
+  "nao_provido": 4,
+  "parcialmente_provido": 6
+ },
+ "region": [
+  5.2917046546936035,
+  6.054722309112549,
+  7.119266033172607,
+  7.882283687591553
+ ],
+ "decisions_in_region": 71,
+ "region_rule": "square box around the notice and its 10 decisions, widened by 25% of the larger side on each side",
+ "upload": {
+  "system": {
+   "tag": "v2.7",
+   "sha": "c2980b8c86346d83c10ff28effc028b5be7311b3"
+  },
+  "notice_file": "fig2_notice.txt",
+  "upload_name": "auto_de_infracao.txt",
+  "uploaded_utc": "2027-01-01T21:07:16+00:00",
+  "cost_usd": 0.003676,
+  "model_calls": 3,
+  "models": [
+   "gemini-3.7-flash",
+   "gemini-embedding-001"
+  ],
+  "errors": []
+ }
+}

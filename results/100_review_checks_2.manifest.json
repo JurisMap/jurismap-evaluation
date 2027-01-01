@@ -1,0 +1,595 @@
+{
+  "run_id": "20261229T193709Z-efdcf402",
+  "script": "100_review_checks",
+  "argv": [
+    "scripts/100_review_checks.py"
+  ],
+  "models": {},
+  "params": {
+    "rrf_k": 60,
+    "resamples": 10000,
+    "methods": [
+      "M4",
+      "M5",
+      "M3",
+      "M4b",
+      "M4c",
+      "M1",
+      "M2",
+      "M6",
+      "M7"
+    ]
+  },
+  "seeds": {
+    "bootstrap": 20260926
+  },
+  "inputs": [
+    {
+      "path": "data/v2/corpus_v2_rebuilt_20261009.parquet",
+      "sha256": "2918f3ebed6c3b969c7274c3a18762c26b3ace17b09d286e2ca12102153128a4"
+    },
+    {
+      "path": "data/v2/a4/precedents.json",
+      "sha256": "8ed317bf2b76881d03bca2051b574fbf7f6f6c07142d637a5fbad7745ef54898"
+    },
+    {
+      "path": "results/a3_claims_4.parquet",
+      "sha256": "e75f67aa0cd320d36917c43bc5a2671594e7f32572185991106f3a995ecd2315",
+      "setting": "phase6"
+    },
+    {
+      "path": "data/v2/a5/k5/claims.parquet",
+      "sha256": "b247faef2c0dd23687b6616f94a9c41b4884e6b663020f2a3ddd3749ad1f862a",
+      "setting": "k5"
+    },
+    {
+      "path": "data/v2/a5/k10/claims.parquet",
+      "sha256": "d63a357e67731504404602968433cca5b5a6f91412edf11038262affdb7f24f6",
+      "setting": "k10"
+    },
+    {
+      "path": "data/v2/a5/k20/claims_2.parquet",
+      "sha256": "d64d213e5607ebf655950e8d176fe6cc9ccd8f09c5a3c9d1ed22de00bf731b50",
+      "setting": "k20"
+    },
+    {
+      "path": "data/v2/a5/k30/claims_2.parquet",
+      "sha256": "44d5b1044d8e7b3f022b262c74b8d5412de65b95c54a2392f8095051d43c6feb",
+      "setting": "k30"
+    },
+    {
+      "path": "data/v2/a5/h30/claims_2.parquet",
+      "sha256": "166132af9b904cf54fb450d901e3044826f1018735d7a2e605197cc8190fd504",
+      "setting": "h30"
+    },
+    {
+      "path": "results/a4_drafting_scores_4.csv",
+      "sha256": "4c3c6ed53a2c8896357c752aa5dc1bcfddc09d22601032a1e82fc75bfc2a4517",
+      "version": "v2.6"
+    },
+    {
+      "path": "data/v2/a4/fact_kinds_2.jsonl",
+      "sha256": "202613ad1eebbab9a078921ddbe94549bcda1f8b41831c179f82cdca35644402",
+      "version": "v2.6"
+    },
+    {
+      "path": "results/a4_fact_audit_agreement_3.csv",
+      "sha256": "7d9111f41c03b3d59d9ff43ec8e11e304df9c72d85d1b9be1712808668fe6057",
+      "version": "v2.6"
+    },
+    {
+      "path": "results/a4_v27_drafting_scores_2.csv",
+      "sha256": "3d87cfdaa71f797d86af8d278919634f92b0f45e3c7cec22b1113cc11c30dac4",
+      "version": "v2.7"
+    },
+    {
+      "path": "data/v2/a4_v27/fact_kinds.jsonl",
+      "sha256": "d5b3b6ff7a8f4892dcaf8eab9338caf2b6a53b3867144a25a7ed909c756c98bf",
+      "version": "v2.7"
+    },
+    {
+      "path": "results/a4_v27_fact_audit_agreement_2.csv",
+      "sha256": "403f796779b90e02b385a74713cb22bf89bfdb866d662b514323521eac62121b",
+      "version": "v2.7"
+    },
+    {
+      "path": "data/v2/a4_v27/drafts.jsonl",
+      "sha256": "7cccc726e2da99a4bced0fbbe9559e83ded3b3b88fea7ae10bd17f28e0fddbe7",
+      "version": "v2.7"
+    },
+    {
+      "path": "data/v2/a5/h30/answers_2.parquet",
+      "sha256": "05e38f7bb008bd611fb4597d2893c39c1e32dbbf408320106e50ad71e028482f",
+      "setting": "h30"
+    },
+    {
+      "path": "data/v2/a2_projections/v2_full_3.npz",
+      "sha256": "e5ce4686726a5304978202af50d9e7d922283d695e51f8ea32adb0fef2fc602b"
+    },
+    {
+      "path": "results/a3_claim_audit_3.xlsx",
+      "sha256": "a160fc195c5e0450d550d84cf5175058419498563f50300c08dab2e9319d8a2f"
+    },
+    {
+      "path": "data/v2/a3/claim_audit_key_3.csv",
+      "sha256": "cfa87b2518bae24766f2ed6e43a0c0eef7042eefe2686dd3264b7c8def5ab3a5"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "results/review_a1_checks_6.csv",
+      "sha256": "7cfe3705b8a67bed56866254ac838c93553ff649e915edafa07dcbcf18a4e9db",
+      "bytes": 27783
+    },
+    {
+      "path": "results/review_chat_intervals_6.csv",
+      "sha256": "8a097e256b4e22068dafc2215dd2ef71d42f945df04137127985bb0c1443c4c3",
+      "bytes": 1185
+    },
+    {
+      "path": "results/review_a4_versions_6.csv",
+      "sha256": "38aa72a7ad22eee617d05e3272873ba223f33d04fd7e52eda174c0ad1a1fcec7",
+      "bytes": 2197
+    },
+    {
+      "path": "results/review_summary_6.json",
+      "sha256": "2e08e85d391effa6286efe60e5a515c8d4e2e7f5fdeb3cf8096022220e104848",
+      "bytes": 5236
+    }
+  ],
+  "summary": {
+    "tau_with_strict": {
+      "comparison_set": {
+        "R-base-relaxed": 0.833,
+        "R-prov": 0.667,
+        "R-cat": 0.722,
+        "R-cat-mistral": 0.722,
+        "R-cat-multi": 0.667,
+        "R-cat-multi-mistral": 0.667
+      },
+      "v2": {
+        "R-base-relaxed": 0.833,
+        "R-prov": 0.611,
+        "R-cat": 0.778,
+        "R-cat-mistral": 0.778,
+        "R-cat-multi": 0.722,
+        "R-cat-multi-mistral": 0.667
+      }
+    },
+    "fused_minus_full_by_length": [
+      {
+        "scope": "comparison_set",
+        "tokens": "up to 512",
+        "queries": 17,
+        "diff": 0.0033734355897089515,
+        "ci_low": -0.06096999367787095,
+        "ci_high": 0.0693158340325627,
+        "p": 0.8631136886311369
+      },
+      {
+        "scope": "comparison_set",
+        "tokens": "513 to 2048",
+        "queries": 475,
+        "diff": 0.018885135824990195,
+        "ci_low": 0.005140905516412386,
+        "ci_high": 0.03197572251249022,
+        "p": 0.006399360063993601
+      },
+      {
+        "scope": "comparison_set",
+        "tokens": "over 2048",
+        "queries": 332,
+        "diff": 0.023592258589137077,
+        "ci_low": 0.008068117994627203,
+        "ci_high": 0.03907676684458649,
+        "p": 0.0040995900409959
+      },
+      {
+        "scope": "v2",
+        "tokens": "up to 512",
+        "queries": 66,
+        "diff": 0.03206553487371267,
+        "ci_low": 0.007126467756250689,
+        "ci_high": 0.05930515870058845,
+        "p": 0.021497850214978503
+      },
+      {
+        "scope": "v2",
+        "tokens": "513 to 2048",
+        "queries": 854,
+        "diff": 0.02637045525910257,
+        "ci_low": 0.016752456878617088,
+        "ci_high": 0.03607031961851593,
+        "p": 9.999000099990002e-05
+      },
+      {
+        "scope": "v2",
+        "tokens": "over 2048",
+        "queries": 461,
+        "diff": 0.01750718278004503,
+        "ci_low": 0.002990269463987647,
+        "ci_high": 0.03172941220102976,
+        "p": 0.017198280171982803
+      }
+    ],
+    "comparison_set_held_out_M4-M5": {
+      "queries": 433,
+      "diff": 0.01794227186941788,
+      "ci_low": 0.003064762647250932,
+      "ci_high": 0.0330860216759667,
+      "p": 0.019998000199980003
+    },
+    "comparison_set_held_out_M4-M3": {
+      "queries": 433,
+      "diff": 0.04381686961649605,
+      "ci_low": 0.025782920251972243,
+      "ci_high": 0.06223371211618477,
+      "p": 9.999000099990002e-05
+    },
+    "v2_held_out_M4-M5": {
+      "queries": 703,
+      "diff": 0.022882007443412945,
+      "ci_low": 0.011393591919489571,
+      "ci_high": 0.03424876574937802,
+      "p": 9.999000099990002e-05
+    },
+    "v2_held_out_M4-M3": {
+      "queries": 703,
+      "diff": 0.04905244567205225,
+      "ci_low": 0.033880235499928676,
+      "ci_high": 0.06418139060941593,
+      "p": 9.999000099990002e-05
+    },
+    "legal_basis_coverage_by_outcome": {
+      "extinto": [
+        3,
+        4
+      ],
+      "nao_conhecido": [
+        70,
+        83
+      ],
+      "nao_provido": [
+        811,
+        870
+      ],
+      "parcialmente_provido": [
+        918,
+        979
+      ],
+      "provido": [
+        414,
+        454
+      ]
+    },
+    "notices_as_queries": {
+      "notices": 15,
+      "source_in_top_10": 14,
+      "mean_share_same_legal_basis": 0.6177777777777779
+    },
+    "a4": {
+      "raw_reduction": 0.5569399646238684,
+      "audited_invented": {
+        "v2.6": [
+          7,
+          13
+        ],
+        "v2.7": [
+          2,
+          13
+        ]
+      },
+      "estimated_reduction_interval": [
+        0.5873659920554495,
+        0.9734220530806621
+      ],
+      "v2.7_estimate_with_v2.6_share": 1.4558119658119657,
+      "verify_markers_per_written_draft_v2.7": {
+        "all": 3.3615023474178405,
+        "full": 3.3658536585365852,
+        "no_legal_search": 3.3555555555555556,
+        "no_precedents": 3.511111111111111,
+        "no_template": 3.813953488372093,
+        "single_prompt": 2.6923076923076925
+      },
+      "ablation_raw_invented_v2.6": {
+        "notices": 13,
+        "friedman_p": 0.0016073792471353635,
+        "difference_to_full": {
+          "no_legal_search": [
+            -0.103,
+            1.0
+          ],
+          "no_precedents": [
+            -1.487,
+            0.2944
+          ],
+          "no_template": [
+            -0.205,
+            1.0
+          ],
+          "single_prompt": [
+            -1.962,
+            0.0137
+          ]
+        }
+      },
+      "ablation_raw_invented_v2.7": {
+        "notices": 14,
+        "friedman_p": 0.4755065096444935,
+        "difference_to_full": {
+          "no_legal_search": [
+            0.012,
+            1.0
+          ],
+          "no_precedents": [
+            -0.417,
+            0.8493
+          ],
+          "no_template": [
+            -0.274,
+            1.0
+          ],
+          "single_prompt": [
+            -0.167,
+            1.0
+          ]
+        }
+      }
+    },
+    "a5_summary_mode": {
+      "case_sets": 6,
+      "answers_paying_for_summaries": 9,
+      "one_off_usd_per_case_set": 0.33340891666666667,
+      "one_off_usd_by_set": {
+        "S1": 0.2727,
+        "S2": 0.3026,
+        "S3": 0.3151,
+        "S4": 0.3662,
+        "S5": 0.2675,
+        "S6": 0.4763
+      },
+      "open_answers": 12,
+      "open_answers_including_it": 1,
+      "prompt_tokens_threshold": 60000
+    },
+    "corpus": {
+      "decisions": 2390,
+      "sessions": 90,
+      "first_session": "2017-01-26",
+      "last_session": "2026-06-24",
+      "outcomes": {
+        "parcialmente_provido": 979,
+        "nao_provido": 870,
+        "provido": 454,
+        "nao_conhecido": 83,
+        "extinto": 4
+      }
+    },
+    "a2_shared_neighbours": {
+      "k": 10,
+      "served_map_vs_space": {
+        "shared_mean": 4.171548117154812,
+        "jaccard_mean": 0.2864525413458662
+      },
+      "seed_pairs": {
+        "setting": "umap_n10_d0",
+        "pairs": 10,
+        "shared_mean": 6.120041841004183,
+        "jaccard_mean": 0.48486860215376215
+      }
+    },
+    "a3_claim_audit_kappa": {
+      "nli": {
+        "claims": 50,
+        "same": 30,
+        "kappa": 0.15254237288135597
+      },
+      "judge_a": {
+        "claims": 50,
+        "same": 41,
+        "kappa": 0.6231155778894473
+      },
+      "judge_b": {
+        "claims": 49,
+        "same": 30,
+        "kappa": 0.1994840928632846
+      },
+      "judge_gemini": {
+        "claims": 32,
+        "same": 23,
+        "kappa": 0.4666666666666667
+      }
+    }
+  },
+  "started_utc": "2026-12-29T19:37:09.574+00:00",
+  "git": {
+    "eval": {
+      "path": ".",
+      "sha": "e0a1cdb8929e795507e30aaa37b37c282ebb6898",
+      "branch": "feature/release-v1.2.0",
+      "tag": null,
+      "dirty": true
+    },
+    "backend": {
+      "path": "../app/backend",
+      "sha": "c2980b8c86346d83c10ff28effc028b5be7311b3",
+      "branch": "main",
+      "tag": "v2.7",
+      "dirty": false
+    },
+    "frontend_v2": {
+      "path": "../app/frontend/jurismap-react-app",
+      "sha": "87880922b4f0104b1c3dbaec7470ce50167a680c",
+      "branch": "main",
+      "tag": null,
+      "dirty": false
+    },
+    "frontend_v1": {
+      "path": "../frontend_old",
+      "sha": "8183c0da1c08d7793fddaaafb894ab61114c61b2",
+      "branch": "legacy/streamlit-v1",
+      "tag": null,
+      "dirty": true
+    },
+    "scrapers": {
+      "path": "../scrapers",
+      "sha": "c5527ef9f1259ca97681aadc01c411bd4fb96299",
+      "branch": "main",
+      "tag": "v2.7-eval-frozen",
+      "dirty": false
+    }
+  },
+  "config_hash": {
+    "combined": "ce432a1584431acd1f4f197edb4c3ed07afacca92908316d3ecf5a1ce1b25689",
+    "files": {
+      "a1_candidates.yaml": "7ba7e026ae9b05074c0981aef94373530cd191b129fe70a9969e70ad2626f94d",
+      "a1_labels.yaml": "562f4ba802bfd2078bcf4c0ed6868eb4b8c01e0acbfaeb27e27c19a19daf397a",
+      "a1_methods.yaml": "2a23b67d05658e2ace4f734d938e481b30a4486ff3b03daee02f27ddaa8b479c",
+      "a1_taxonomy.yaml": "bb7b0b24a51462e7ab95be6fffc793dddbb0fdc8c2258e44efa0b017e2d960e6",
+      "a2_candidates.yaml": "adef29c08b96f5d377a24ad71381a5fd238672b9427cfd21200aade4b501a2bb",
+      "a2_map.yaml": "39fd2c6bd57bcc5d9537f4a4c78a3700984bd59b607df76a2d4194ba0bbdd73e",
+      "a3_candidates.yaml": "7dbc4473fde6174b5587f2d0ee0801118887188d5f0162d87069320101148066",
+      "a3_chatbot.yaml": "38b047751cf7b7d6dbc0639324fcd595a21f4076dd27cd97bc0386bcc09de7a8",
+      "a4_drafting.yaml": "ce55801936b18e319ad9955032a8b6f5e38036119b87e74d6106b569cd6028b4",
+      "a5_context_size.yaml": "6e65baea71394c698c9a9fdf83dae4e3847094a0394c3cc68cab556f9a12ed40",
+      "a6_latency_cost.yaml": "af2e5d3399d174b54e46ccf172b344d6be346e340565c3808ee50aee1052d2e4",
+      "b3_codebook.yaml": "b8a1f818413d9955a04f4becf2f53982549729afab61a305dd0a1d6658afd34a",
+      "models.yaml": "aa0a09241b1686a943dfc5341a089b95be2126d901b9022e10186ef7a3768599",
+      "paper_assets.yaml": "b1b8d05bf27152182c9799ac50a2bfd9faf8a62f74914188a60b61a0121c40c9",
+      "paper_numbers.yaml": "c2fd6ad46b369f4c0a93d1d10e4fb95a138a3dfc235e12aa0a2670e6d8d21d08",
+      "paper_quotes.yaml": "5fc0d340a02d97a928968bdcc4bc9c564770b1269a88d794716e95bc8d1385a5",
+      "paths.yaml": "b538340a81dfdfbce2d54be53a5e9c8b6df384d921a15cad42fa8cc6ddc38c4b",
+      "prices.yaml": "1f9a6fc789d9eb0e3a76991d847972ed11b93836aa94b3c447b7f5351e3a9aab",
+      "prompt_privacy.yaml": "84feef8c93bb9ec029f2747650ff0495ab5681e4d28ae38773e47f4fd9a1e47e",
+      "release.yaml": "33d8c9fab2b0b91fb7a167ddff3941bf8bba7baae0f205c42fd026a278d763c0",
+      "seeds.yaml": "2ff85f9574ce585b9d825e5d4d3b9ebbdb00761ead36361440835c3143cd9421",
+      "v2.1_freeze.json": "e457af1b02bf6c631ea514ebd6fc25cd99a059704fa2d18f3888eb92119846de",
+      "v2.2_freeze.json": "37b912a3d2631129bb5fbdd6f05991ef59d426a7bf4c33e9e9ed9517322f28b5",
+      "v2.3_freeze.json": "ea357de13985f8119d7739a520cdec75acb1fab3127ba642cee196b67521cdab",
+      "v2.4_freeze.json": "778e449dc7496d51bef972038e396e8d16e21eee162473eb0188bfc97eecf400",
+      "v2.5_freeze.json": "4c5e86979cde029a5050b9f9b4002ded4bdc84bb2aa4fc8f6ff131dbacd9e908",
+      "v2.6_freeze.json": "a9a20fd816c70fcf93aff54526b400a4eccc8a758e20d39485e25e300b7d33d1",
+      "v2.7_freeze.json": "91614ad52bfc09640a22cfb3b907880606b4879b560e204b2dc3793be7374a06",
+      "v2_freeze.json": "c71f13f49d320ecec4c6003ff073c83ae60c99019ab0ea1d456116d4344fb3e3"
+    }
+  },
+  "python": {
+    "version": "3.12.3 (v3.12.3:f6650f9ad7, Apr  9 2024, 08:18:47) [Clang 13.0.0 (clang-1300.0.29.30)]",
+    "executable": ".venv/bin/python3",
+    "platform": "macOS-26.7.3-arm64-arm-64bit"
+  },
+  "ended_utc": "2026-12-29T19:38:19.926+00:00",
+  "status": "ok",
+  "packages": [
+    "-e file://.",
+    "annotated-doc==0.0.5",
+    "annotated-types==0.8.0",
+    "anyio==4.15.1",
+    "certifi==2026.7.22",
+    "cffi==2.1.1",
+    "cfgv==3.5.0",
+    "charset-normalizer==3.5.1",
+    "click==8.5.0",
+    "cloudpickle==3.1.2",
+    "contourpy==1.4.0",
+    "cryptography==50.0.1",
+    "cycler==0.12.1",
+    "db-dtypes==1.7.1",
+    "defusedxml==0.7.1",
+    "distlib==0.4.3",
+    "distro==1.9.0",
+    "et-xmlfile==2.0.0",
+    "faiss-cpu==1.15.1",
+    "filelock==4.0.3",
+    "fonttools==4.66.1",
+    "fsspec==2026.9.0",
+    "google-api-core==2.39.0",
+    "google-auth==2.58.1",
+    "google-cloud-bigquery==3.45.2",
+    "google-cloud-core==2.7.0",
+    "google-crc32c==1.9.0",
+    "google-genai==1.55.0",
+    "google-resumable-media==2.10.2",
+    "googleapis-common-protos==1.75.4",
+    "grpcio-status==1.84.0",
+    "grpcio==1.84.0",
+    "h11==0.16.0",
+    "hf-xet==1.7.0",
+    "httpcore==1.0.9",
+    "httpx==0.28.1",
+    "huggingface-hub==1.33.0",
+    "identify==2.6.19",
+    "idna==3.20",
+    "iniconfig==2.3.0",
+    "jinja2==3.1.6",
+    "joblib==1.6.0",
+    "kiwisolver==1.5.1",
+    "krippendorff==0.9.0",
+    "llvmlite==0.50.0",
+    "markdown-it-py==4.2.0",
+    "markupsafe==3.0.4",
+    "matplotlib==3.11.2",
+    "mdurl==0.1.2",
+    "mpmath==1.3.0",
+    "narwhals==2.26.0",
+    "networkx==3.7",
+    "nltk==3.10.3",
+    "nodeenv==1.11.0",
+    "numba==0.68.0",
+    "numpy==2.5.3",
+    "openpyxl==3.1.5",
+    "opentelemetry-api==1.45.0",
+    "opentsne==1.0.4",
+    "packaging==26.3",
+    "pacmap==0.9.1",
+    "pandas==3.0.6",
+    "pillow==12.3.0",
+    "platformdirs==4.11.15",
+    "pluggy==1.6.0",
+    "pre-commit==4.6.2",
+    "proto-plus==1.28.4",
+    "protobuf==7.36.2",
+    "pyarrow==25.0.1",
+    "pyasn1-modules==0.4.2",
+    "pyasn1==0.6.4",
+    "pycparser==3.0",
+    "pydantic-core==2.46.5",
+    "pydantic==2.13.5",
+    "pygments==2.21.0",
+    "pynndescent==0.6.0",
+    "pyparsing==3.3.3",
+    "pypdf==6.21.1",
+    "pytest==9.1.1",
+    "python-dateutil==2.9.0.post0",
+    "python-discovery==1.6.1",
+    "python-dotenv==1.2.3",
+    "pyyaml==6.0.3",
+    "rank-bm25==0.2.2",
+    "regex==2026.9.29",
+    "requests==2.34.2",
+    "rich==15.0.0",
+    "safetensors==0.8.0",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1",
+    "sentence-transformers==6.1.0",
+    "setuptools==84.0.0",
+    "shellingham==1.5.4",
+    "six==1.17.0",
+    "sniffio==1.3.1",
+    "sympy==1.14.0",
+    "tenacity==9.1.4",
+    "threadpoolctl==3.7.0",
+    "tokenizers==0.23.2",
+    "torch==2.14.1",
+    "tqdm==4.70.1",
+    "transformers==5.19.0",
+    "typer==0.27.3",
+    "typing-extensions==4.16.0",
+    "typing-inspection==0.4.4",
+    "umap-learn==0.5.12",
+    "urllib3==2.8.0",
+    "virtualenv==21.12.1",
+    "websockets==15.0.1"
+  ]
+}

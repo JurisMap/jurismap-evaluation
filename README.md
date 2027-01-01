@@ -1,16 +1,20 @@
 # JurisMap evaluation: code, data and results
 
-Code, data and results of the technical evaluation of JurisMap reported in the paper *JurisMap: A Visual
-Analytics and Generative AI Approach to Automating Administrative Legal Defense Production* (Mentzingen,
-António and Bacao). JurisMap retrieves and maps decisions of Brazil's National Private Insurance System
-Appeals Board (CRSNSP), answers questions about selected decisions and drafts administrative appeals.
+Code, data and results of the technical evaluation of JurisMap, a research prototype that retrieves and maps
+decisions of Brazil's National Private Insurance System Appeals Board (CRSNSP), answers questions about
+selected decisions and drafts administrative appeals. The evaluation answers four research questions:
 
-The paper reports two versions of the system:
+| Question | Experiments | Main scripts |
+| --- | --- | --- |
+| RQ1. Which text representations and retrieval methods best retrieve decisions with the same legal basis when relevance is derived from the decisions' own fields, and does their ranking hold across relevance definitions? | A1: silver labels and their audit, the retrieval benchmark, and a blinded check of the usefulness of the top results | `40`, `46`, `56`, `101` |
+| RQ2. How much of the neighbourhood structure of a legal embedding space survives projection onto a two-dimensional map, and is it enough to select precedents visually? | A2: map validation | `51`, `54` |
+| RQ3. How faithful are answers generated from whole decisions supplied as context, as measured by LLM judges validated against a human audit, and how does the number of decisions supplied change faithfulness, speed and cost? | A3 (chatbot faithfulness, the audit of the judges), A5 (context size: faithfulness, time and cost) | `68`, `70`, `71`, `73` |
+| RQ4. Which components of a retrieval-grounded drafting pipeline are associated with invented case facts, and do fact controls reduce them without losing argument coverage? | A4: the drafting ablation, invented facts, and the drafts before and after the fact controls (v2.6 against v2.7) | `84`, `88`, `90`, `92`, `97` |
 
-- **Version 1** was evaluated by five legal experts (B2, B3). Its expert questionnaire is not released;
-  the results give the aggregate statistics and the quotations the paper uses.
-- **Version 2** is evaluated here: retrieval (A1), the similarity map (A2), the chatbot (A3) and its context
-  size (A5), the defense drafts and an ablation of the drafting pipeline (A4), and latency and cost (A6).
+The release also holds A6, the latency and cost of the deployed system (`94`), which the write-up does not
+report. `100_review_checks.py` computes the further numbers the write-up quotes from the released results (intervals,
+counts, the agreement of each verifier with the human audit), and `results/RESULTS.md` lists every number
+under its research question.
 
 The system's own code (backend, frontend, data pipeline) and its prompts are not part of this release.
 This repository talks to the system only through its HTTP API and exported data files, and it contains a
@@ -25,10 +29,9 @@ libraries.
 | `scripts/` | Numbered entry points, one per step (see below) |
 | `config/` | Every setting of every step, fixed before the step ran: models and prices, label definitions, methods, candidates and selection rules, question templates, rubric, pacing; `v2.*_freeze.json` define the frozen system versions |
 | `reference/` | The reference pipeline: embedding call, fusion, top-k cosine retrieval, UMAP with the frozen parameters; `check_reference.py` |
-| `results/` | Every table, figure and example file behind the paper, with the run manifests that wrote them |
+| `results/` | Every table, figure and example file of the evaluation, with the run manifests that wrote them |
 | `tests/` | Unit tests (`pytest`) |
 | `data/` | Empty in git except `MANIFEST.csv` and `README.md`: the data archive (Zenodo) is extracted here |
-| `analysis/b2/` | The statistics of the expert questionnaire (B2), as computed for version 1's evaluation |
 
 **Judge prompts and rubric.** The prompts of the LLM judges, the verifiers and the generators of test
 material are in the code, next to where they are used: `src/jm_eval/chatbot/judging.py` (claim
@@ -38,8 +41,7 @@ notices and the appellants' argument lists). The rubric's scales and the judging
 `config/a4_drafting.yaml` and `config/a3_chatbot.yaml`.
 
 **The system's prompts and agent protocol** are described in `results/prompt_specs.md` and
-`results/agent_protocol.md` (version 1, and version 2 up to its final freeze, v2.7, with the configuration
-deployed), quoting at most 25 words of any prompt. The agent graphs are in `results/figures/`.
+`results/agent_protocol.md` (up to the final freeze, v2.7, with the configuration deployed), quoting at most 25 words of any prompt. The agent graphs are in `results/figures/`.
 
 ## Setup
 
@@ -92,21 +94,23 @@ compared with the released ones (see "Verification" below).
 | A4 invented facts | `90_a4_invented_facts.py` | `a4_fact_audit_agreement_*.csv`, `a4_invented_facts_*.csv` (and `a4_v27_*`) |
 | A4 development arms | `92_a4_dev_selection.py` | `a4_dev_arms_*.csv` |
 | A6 latency and cost | `94_a6_report.py` | `a6_latency_cost.csv`, `a6_latency_paired.csv`, `a6_latency_by_round.csv`, `costs_phase9.csv` |
-| A4 drafting before and after the fact controls (v2.6 against v2.7) | `97_a4_version_comparison.py` | `a4_versions.csv` |
+| A4 drafting before and after the fact controls (v2.6 against v2.7) | `97_a4_version_comparison.py` | `a4_versions_*.csv` |
+| A1 usefulness of the top results (blinded check) | `101_usefulness_pool.py --score` | `a1_usefulness_scores_*.csv`, `a1_usefulness_by_label_*.csv`, `a1_usefulness_crosstab.csv` |
+| Further numbers of the write-up | `100_review_checks.py` | `review_a1_checks_*.csv`, `review_chat_intervals_*.csv`, `review_a4_versions_*.csv`, `review_summary_*.json` |
 
 (a) The labels were computed on the version 2.2 corpus file (same decisions and texts, rows in another
 order); the 60-decision development sample is drawn by row order, so the labels file is reproduced only
 from that file, which the data archive includes. (b) The cost tables sum every run manifest of their phase. `costs_phase6_*.csv` (from `68_a3_report.py
 --costs-only`) read the whole LLM response cache, which is not released.
 
-**The paper's numbers, tables and figures.** Two scripts read only the result files above, pinned by name in
-`config/paper_assets.yaml` (they stop if a newer version of a pinned file exists, as after a rerun: pin it
-first). `98_results_and_quotes.py` writes `results/RESULTS.md`, every number the paper quotes with the
-file, selector, script and run manifest it comes from (`config/paper_numbers.yaml`), and `results/QUOTES.md`,
-the Portuguese quotations with their English translations. `99_build_paper_assets.py --out-dir <folder>`
-writes the paper's tables (CSV) and figures (PDF, PNG) with an index of their sources (`tables/ASSETS.csv`).
-The B2 table and numbers need the questionnaire's workbook, which is not released; both scripts skip them
-and say so.
+**The reported numbers, tables and figures.** Two scripts read only the result files above, pinned by name
+in `config/paper_assets.yaml` (they stop if a newer version of a pinned file exists, as after a rerun: pin
+it first). `98_results_and_quotes.py` writes `results/RESULTS.md`, every reported number under its research
+question with the file, selector, script and run manifest it comes from (`config/paper_numbers.yaml`), and
+`results/QUOTES.md`, the Portuguese excerpts quoted (`config/paper_quotes.yaml`) with their English
+translations. `99_build_paper_assets.py --out-dir <folder>` writes Tables 1–13 (CSV) and Figures 1–5 (PDF,
+PNG) as reported, with an index of their sources (`tables/ASSETS.csv`); Figure 2 reads the served map's
+coordinates and labels from the data archive and the uploaded notice's placement from `results/fig2_example.json`.
 
 Steps that compute without calling a model but take long are reproducible the same way: the A2 projections
 (`50_a2_projections.py`, `53_a2_candidate_fits.py`; their fitted outputs are in the data archive) and the
@@ -131,19 +135,21 @@ Cloud project, `JM_EVAL_GCP_PROJECT`, and an optional service-account key).
 **3. With the system or private data (not runnable from this release).**
 
 - The system's outputs: chatbot answers (`62_a3_chat_runs.py`), defense drafts (`83_a4_drafts.py`) and the
-  latency runs (`93_a6_latency_cost.py`) were produced by a local server of version 2 at its frozen tag
+  latency runs (`93_a6_latency_cost.py`), and the placement of a fictitious notice on the map for Figure 2
+  (`103_fig2_example.py`: one upload of a fictitious notice whose position and ten pre-selected decisions
+  are in `results/fig2_example.json`; the notice's text follows the wording of the regulator's notice
+  template and is not released) were produced by a local server of version 2 at its frozen tag
   (`jm_eval/server.py`, `config/v2_server.env`); `12`–`16` and `20`–`21` built, froze, smoke-tested and
   documented that version from its repositories. Their outputs are released.
 - Production data access: `00_export_corpus.py`, `10_freeze_v2_corpus.py`, `11_match_v1_v2.py` (the frozen
   corpus they produced is released).
-- Private data: the SUSEP gold standard (`47_a1_susep.py`, local models only; aggregate results in
-  `results/a1_retrieval_susep.csv` and `a1_susep_reliability.json`) and the expert questionnaire (`30_b2_compare.py`,
-  `31_b3_coding_sheet.py`, `35_b3_results.py`; results in `b2_reproduction_check.json`,
-  `b3_prevalence_matrix_2.csv`, `b3_quotes.csv`).
+- Private data: `47_a1_susep.py` (a secondary benchmark on SUSEP's gold standard, local models only; not
+  reported, and neither its data nor its results are released).
 - `52_a2_served_map_reproduction.py` refits the served map with the system's environments; the reference
   pipeline does the same with pinned public libraries (below).
 - Manual checks: `42_labels_audit.py`, `61_a3_questions.py`, `71_a3_claim_audit.py` (without `--apply`),
-  `80_a4_notices.py`, `81_a4_notice_rewrite.py` and `89_a4_fact_kinds.py` write sheets for the authors'
+  `80_a4_notices.py`, `81_a4_notice_rewrite.py`, `89_a4_fact_kinds.py` and `101_usefulness_pool.py` (without
+  `--score`; the key of its blinded sheet is `data/v2/a1_usefulness/key.csv`) write sheets for the authors'
   checks; the marked sheets are in `results/` (`*.xlsx`) and the scripts that read them are listed above.
 
 ## Reference pipeline
@@ -178,13 +184,17 @@ Before release, the two trees were checked:
   decisions re-embedded;
 - secret scanning (gitleaks) and a scan for file names and content that must not be released.
 
-Outcome (v1.1.0, 10 Nov 2026): the 278 tests passed; all files of the data archive matched `data/MANIFEST.csv`;
-the 17 scripts of group 1 were rerun once for each released run manifest that wrote a released file (22 runs): 21 reproduced every output exactly (tables cell by cell within 1e-9; figures written but not compared), and 1 differs for a known reason: one development report of A3
-(`data/v2/a3_dev/report/`) written before the development sets were extended, which is not a result of the
-paper. The reference pipeline reproduced the stored vectors exactly (maximum difference 1e-16), gave the
-same top 10 for every decision from the released float32 and float64 vectors, refitted the served map
-exactly (maximum coordinate difference 0) with the pinned libraries, and re-embedded five decisions with
-cosine similarity 1.0 to the stored embeddings. Gitleaks found nothing in either tree.
+Outcome (v1.2.0, 1 Jan 2027): the 273 tests passed; all files of the data archive matched `data/MANIFEST.csv`;
+the 19 scripts of group 1 were rerun once for each released run manifest that wrote a released file (24 runs):
+23 reproduced every output exactly (tables cell by cell within 1e-9; figures written but not compared), and 1
+differs for a known reason: one development report of A3 (`data/v2/a3_dev/report/`) written before the
+development sets were extended, which is not a reported result. From the release, `98_results_and_quotes.py`
+traced every reported number but one, the exact refit of the served map, which comes from the reference
+pipeline's check (below), and `99_build_paper_assets.py` rebuilt Tables 1–13 identically and drew Figures 1–5. Gitleaks found
+nothing in either tree. The reference pipeline is unchanged since v1.1.0, when it reproduced the stored
+vectors exactly (maximum difference 1e-16), gave the same top 10 for every decision from the released float32
+and float64 vectors, refitted the served map exactly (maximum coordinate difference 0) with the pinned
+libraries, and re-embedded five decisions with cosine similarity 1.0 to the stored embeddings.
 
 The scripts of group 1 reread a few LLM responses (the draft translations of the A3 examples, the judges'
 answers on the A4 development notices): those entries of the response cache are in the data archive
@@ -194,8 +204,7 @@ uses the local NLI model (`64_a3_faithfulness.py --setup-only` downloads it).
 
 ## System versions
 
-The paper calls them version 1 and version 2. The evaluation used these internal freezes of version 2
-(each defined in `config/v2.*_freeze.json`, with the commits, model IDs, prompt hashes and data hashes):
+The evaluation used these internal freezes of the system's second version (each defined in `config/v2.*_freeze.json`, with the commits, model IDs, prompt hashes and data hashes):
 
 | Freeze | Used for |
 | --- | --- |
@@ -211,14 +220,16 @@ separately as a same-family check (`config/models.yaml`). Prices and their sourc
 
 - Comments in the code and configs refer in places to `DECISIONS.md`, `PHASE_<n>_SUMMARY.md` or "the
   implementation plan". These are the authors' internal working records and are not released; the
-  decisions that matter for the results are described in the paper and fixed in `config/`.
-- Portuguese texts that the paper quotes carry an English translation (`results/*_examples*.md`,
-  `results/b3_quotes.csv`); `results/QUOTES.md` collects them, and marks which translations the authors reviewed.
+  decisions that matter for the results are fixed in `config/`. Some comments also mention a version 1 of the
+  system and the expert studies B2 and B3: those are not part of this evaluation, and their code and data
+  are not released.
+- Portuguese texts quoted in the write-up carry an English translation (`results/*_examples*.md`);
+  `results/QUOTES.md` collects the excerpts and marks which translations the authors reviewed.
 - Data protection: the corpus reproduces the decisions as the board published them, with the names of
   parties, lawyers and board members (`LICENSE-DATA.md`).
 
 ## Licence and citation
 
-Code: MIT (`LICENSE`). Data and results: CC BY 4.0 (`LICENSE-DATA.md`). Please cite the paper, this
+Code: MIT (`LICENSE`). Data and results: CC BY 4.0 (`LICENSE-DATA.md`). Please cite this
 code (https://doi.org/10.5281/zenodo.24081245, all versions; `CITATION.cff`) and the data archive
 (https://doi.org/10.5281/zenodo.24065101).

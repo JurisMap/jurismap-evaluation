@@ -21,9 +21,6 @@ the data-protection law that applies to their use.
 
 ## What is not included
 
-No data of the Superintendência de Seguros Privados (SUSEP) other than aggregate results: the gold
-standard of infraction texts used in the paper's secondary retrieval benchmark was processed only on
-the authors' machine, with local models, and only its aggregate metrics are released
-(`results/a1_retrieval_susep.csv`, `results/a1_susep_reliability.json`). The expert questionnaire
-answers are not included either; the results give their aggregate statistics and the quotations the
-paper uses.
+No data of the Superintendência de Seguros Privados (SUSEP): `scripts/47_a1_susep.py` runs a secondary
+retrieval benchmark on a gold standard of SUSEP infraction texts on the authors' machine only, with local
+models; neither the texts nor its results are released. No answers to expert questionnaires are included.

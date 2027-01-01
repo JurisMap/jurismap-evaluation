@@ -110,9 +110,11 @@ review:
   accept: ['1', 'yes', 'y', 'sim', 's', 'ok', 'true']
   reject: ['0', 'no', 'n', 'nao', 'não', 'false']
   partly: ['partly', 'parcial', 'parcialmente']   # rewritten from the comment, as a rejection is
-  # The comments of the marked sheet (results/a4_notices_review_4.xlsx) start with "[LLM reviewer]": an
-  # LLM reviewer drafted the marks and comments, and the author reviewed them and adopted them as the author's own
-  # (2026-10-18). The tag is removed before a comment is shown to Mistral.
+  # The marks and comments of results/a4_notices_review_6.xlsx (2026-12-29) are the author's own, made from
+  # scratch on the frozen notices of the 11 notices concerned. They replace an earlier round
+  # (results/a4_notices_review_4.xlsx, 2026-10-18) whose marks and comments an LLM had drafted and the author had
+  # adopted; those comments start with the tag below, which is removed before a comment is shown to Mistral.
+  # The corrections that follow from the new sheet are under `evaluation_corrections`.
   comment_tags: ['[LLM reviewer]']
 
 # Exact text edits to accepted notices, from the author's optional comments on the re-check sheet
@@ -155,6 +157,51 @@ hand_edits:
     reason: "the appeal's own points, from the decision report's list, with the accepted ones as the author read the decision (the infraction not proven: Trust only a sub-policyholder under a Generali group policy)"
 freeze:
   record: results/a4_notices_freeze.json
+
+# Corrections to what the drafts are scored against, from the author's re-check of 2026-12-29
+# (results/a4_notices_review_6.xlsx). They change the accepted arguments and argument lists that
+# scripts/87 and 88 read (jm_eval.drafting.notices.load_evaluated), never the frozen notices
+# (data/v2/a4/notices_8.jsonl) from which the drafts were written. Omissions in the notices' text that the
+# re-check found (N01, N04, N11, N12, N14) are not corrected: the drafts were written from the notices as
+# frozen, and the paper discloses this.
+evaluation_corrections:
+  - notice: N01
+    accepted: []
+    reason: >-
+      The author: "accepted_argument (4) is wrong—the council did not accept data-generation problems / minimal delay,
+      but granted the appeal on its own reading of art. 4º of Circular SUSEP nº 364/2008 (allowing reload until
+      February encompasses initial load) and retroactive application of the more beneficial 2017 FIP manual."
+  - notice: N14
+    accepted: []
+    reason: >-
+      The author: "accepted_argument (5) is wrong—the council explicitly rejected all appellant arguments (and kept the
+      full 10% / R$ 9,000.00 gravity increase), reducing the fine ex officio by excluding unnotified antecedents
+      (art. 98, VIII) and cutting the recidivism increase from 100% to 25% for a single prior offense."
+  # N12: the arguments task of N12's drafts is judged again, for both versions, after this correction:
+  #   JM_A4_VERSION=v2.6 uv run python scripts/87_a4_judging.py --notices N12 --tasks arguments
+  #   JM_A4_VERSION=v2.7 uv run python scripts/87_a4_judging.py --notices N12 --tasks arguments
+  # then scripts/88 (both versions), 97, 100, 98 and 99 are rerun.
+  - notice: N12
+    add_arguments:
+      - "A recorrente requereu a adequação da multa à Resolução CNSP 60/2001."
+      - "A recorrente alegou que a associação já cessara as suas atividades."
+    reason: >-
+      The author: "arguments omit adequação à Res. 60/2001 and cessation of activities." Wording of the two arguments
+      by the author (2027-01-01).
+
+# What the final check (results/a4_notices_review_6.xlsx, `hugo_comment`) found in the frozen notices and did
+# not correct: the drafts were written from the notices as frozen, so an omission is a property of the test
+# material, reported in the paper (Section 4.7), not a change to it. Read by no script except the paper's
+# number trace (scripts/98); the accepted arguments that proved wrong are corrected above.
+notice_findings_not_corrected:
+  omitted_details:
+    N04: the underlying claim (denial under the FGTS housing-finance policy, and the complainant)
+    N08: the provision of the attenuating circumstance (art. 12, I) and SUSEP's technical finding after the defense
+    N11: the factual basis of the offense and the co-charged solidary debtor
+    N12: every date (relevant to prescription) and the acquittal of the co-charged president
+    N14: the sanctioning provision (art. 37 of CNSP Resolution 243/2011, and arts. 9, 10 and 12, II-III)
+  placeholder_kept:
+    N01: the insurer's name left as the placeholder [nome da seguradora]
 
 # Drafting runs (task 3). Each frozen notice is uploaded to the local v2.6 server as a user uploads a
 # case (a .txt file under a neutral name), with the fictitious template uploaded once per session.

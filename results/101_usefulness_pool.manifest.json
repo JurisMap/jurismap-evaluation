@@ -1,0 +1,203 @@
+{
+  "run_id": "20261228T183318Z-456aac79",
+  "script": "101_usefulness_pool",
+  "argv": [
+    "scripts/101_usefulness_pool.py"
+  ],
+  "models": {},
+  "params": {
+    "methods": [
+      "M4",
+      "M3",
+      "M2"
+    ],
+    "queries": 20,
+    "depth": 3
+  },
+  "seeds": {
+    "pool": 20261228
+  },
+  "inputs": [
+    {
+      "path": "data/v2/corpus_v2_rebuilt_20261009.parquet",
+      "sha256": "2918f3ebed6c3b969c7274c3a18762c26b3ace17b09d286e2ca12102153128a4"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "results/a1_usefulness_pool.xlsx",
+      "sha256": "db4d71c06e7ab6b8207806f0009b7d15cc5c0d85a233b68fb587896d246c0130",
+      "bytes": 297198
+    },
+    {
+      "path": "data/v2/a1_usefulness/key.csv",
+      "sha256": "a0760e2c3689f462960a5254c8714cfe8b92b928300bd9a592d161088e78b2b4",
+      "bytes": 11331
+    }
+  ],
+  "summary": {
+    "queries": 20,
+    "pairs": 140,
+    "queries_with_a_strict_match": 12
+  },
+  "started_utc": "2026-12-28T18:33:18.957+00:00",
+  "git": {
+    "eval": {
+      "path": ".",
+      "sha": "e0a1cdb8929e795507e30aaa37b37c282ebb6898",
+      "branch": "main",
+      "tag": null,
+      "dirty": true
+    },
+    "backend": {
+      "path": "../app/backend",
+      "sha": "c2980b8c86346d83c10ff28effc028b5be7311b3",
+      "branch": "main",
+      "tag": "v2.7",
+      "dirty": false
+    },
+    "frontend_v2": {
+      "path": "../app/frontend/jurismap-react-app",
+      "sha": "87880922b4f0104b1c3dbaec7470ce50167a680c",
+      "branch": "main",
+      "tag": null,
+      "dirty": false
+    },
+    "frontend_v1": {
+      "path": "../frontend_old",
+      "sha": "8183c0da1c08d7793fddaaafb894ab61114c61b2",
+      "branch": "legacy/streamlit-v1",
+      "tag": null,
+      "dirty": true
+    },
+    "scrapers": {
+      "path": "../scrapers",
+      "sha": "c5527ef9f1259ca97681aadc01c411bd4fb96299",
+      "branch": "main",
+      "tag": "v2.7-eval-frozen",
+      "dirty": false
+    }
+  },
+  "config_hash": {
+    "combined": "595326c277c3647146e6df499be3ec0ab290d4942fd2846c9a24277b976f1f4a",
+    "files": {
+      "a1_candidates.yaml": "7ba7e026ae9b05074c0981aef94373530cd191b129fe70a9969e70ad2626f94d",
+      "a1_labels.yaml": "562f4ba802bfd2078bcf4c0ed6868eb4b8c01e0acbfaeb27e27c19a19daf397a",
+      "a1_methods.yaml": "2a23b67d05658e2ace4f734d938e481b30a4486ff3b03daee02f27ddaa8b479c",
+      "a1_taxonomy.yaml": "bb7b0b24a51462e7ab95be6fffc793dddbb0fdc8c2258e44efa0b017e2d960e6",
+      "a2_candidates.yaml": "adef29c08b96f5d377a24ad71381a5fd238672b9427cfd21200aade4b501a2bb",
+      "a2_map.yaml": "39fd2c6bd57bcc5d9537f4a4c78a3700984bd59b607df76a2d4194ba0bbdd73e",
+      "a3_candidates.yaml": "7dbc4473fde6174b5587f2d0ee0801118887188d5f0162d87069320101148066",
+      "a3_chatbot.yaml": "38b047751cf7b7d6dbc0639324fcd595a21f4076dd27cd97bc0386bcc09de7a8",
+      "a4_drafting.yaml": "782ed48b6dc2ed960e66310d5f4bca42f071eca1d958f008b8adb50c757dce37",
+      "a5_context_size.yaml": "6e65baea71394c698c9a9fdf83dae4e3847094a0394c3cc68cab556f9a12ed40",
+      "a6_latency_cost.yaml": "af2e5d3399d174b54e46ccf172b344d6be346e340565c3808ee50aee1052d2e4",
+      "b3_codebook.yaml": "b8a1f818413d9955a04f4becf2f53982549729afab61a305dd0a1d6658afd34a",
+      "models.yaml": "aa0a09241b1686a943dfc5341a089b95be2126d901b9022e10186ef7a3768599",
+      "paper_assets.yaml": "5028d9a5aadf4a5c740e288cd248a3b66fbcca3b75c657035fef470422bd144e",
+      "paper_numbers.yaml": "d99893c8e1a4c98a5ae7d2a7a3493eed7e92f0c6b181e7c48d1a01fdbb221092",
+      "paths.yaml": "b538340a81dfdfbce2d54be53a5e9c8b6df384d921a15cad42fa8cc6ddc38c4b",
+      "prices.yaml": "1f9a6fc789d9eb0e3a76991d847972ed11b93836aa94b3c447b7f5351e3a9aab",
+      "prompt_privacy.yaml": "84feef8c93bb9ec029f2747650ff0495ab5681e4d28ae38773e47f4fd9a1e47e",
+      "release.yaml": "33d8c9fab2b0b91fb7a167ddff3941bf8bba7baae0f205c42fd026a278d763c0",
+      "seeds.yaml": "2ff85f9574ce585b9d825e5d4d3b9ebbdb00761ead36361440835c3143cd9421",
+      "v2.1_freeze.json": "e457af1b02bf6c631ea514ebd6fc25cd99a059704fa2d18f3888eb92119846de",
+      "v2.2_freeze.json": "37b912a3d2631129bb5fbdd6f05991ef59d426a7bf4c33e9e9ed9517322f28b5",
+      "v2.3_freeze.json": "ea357de13985f8119d7739a520cdec75acb1fab3127ba642cee196b67521cdab",
+      "v2.4_freeze.json": "778e449dc7496d51bef972038e396e8d16e21eee162473eb0188bfc97eecf400",
+      "v2.5_freeze.json": "4c5e86979cde029a5050b9f9b4002ded4bdc84bb2aa4fc8f6ff131dbacd9e908",
+      "v2.6_freeze.json": "a9a20fd816c70fcf93aff54526b400a4eccc8a758e20d39485e25e300b7d33d1",
+      "v2.7_freeze.json": "91614ad52bfc09640a22cfb3b907880606b4879b560e204b2dc3793be7374a06",
+      "v2_freeze.json": "c71f13f49d320ecec4c6003ff073c83ae60c99019ab0ea1d456116d4344fb3e3"
+    }
+  },
+  "python": {
+    "version": "3.10.12 (main, Dec  2 2026, 15:13:05) [GCC 11.4.0]",
+    "executable": "/usr/bin/python3",
+    "platform": "Linux-6.8.0-149-generic-aarch64-with-glibc2.35"
+  },
+  "ended_utc": "2026-12-28T18:33:24.046+00:00",
+  "status": "ok",
+  "packages": [
+    "beautifulsoup4==4.15.0",
+    "camelot-py==2.1.0",
+    "certifi==2026.10.19.post1",
+    "cffi==2.1.1",
+    "charset-normalizer==3.5.3",
+    "click==8.5.1",
+    "coloredlogs==15.0.1",
+    "contourpy==1.3.2",
+    "cryptography==50.0.2",
+    "cycler==0.12.1",
+    "defusedxml==0.7.1",
+    "distro==1.9.0",
+    "et-xmlfile==2.0.0",
+    "flatbuffers==25.12.19",
+    "fonttools==4.65.0",
+    "freetype-py==2.3.0",
+    "graphviz==0.21",
+    "humanfriendly==10.0",
+    "idna==3.20",
+    "imageio-ffmpeg==0.8.1",
+    "imageio==2.38.0",
+    "img2pdf==0.6.3",
+    "kiwisolver==1.5.1",
+    "lxml==6.1.3",
+    "magika==1.0.3",
+    "markdown-it-py==4.3.0",
+    "markdown==3.10.3",
+    "markdownify==1.2.4",
+    "markitdown==0.1.9",
+    "marko==2.2.5",
+    "matplotlib==3.10.9",
+    "mdurl==0.1.2",
+    "mistune==3.3.4",
+    "mpmath==1.3.0",
+    "mypy-extensions==1.2.0",
+    "numpy==2.2.6",
+    "odfpy==1.4.1",
+    "onnxruntime==1.23.2",
+    "opencv-python-headless==5.1.0.95",
+    "opencv-python==5.1.0.95",
+    "openpyxl==3.1.5",
+    "packaging==26.3",
+    "pandas==2.3.3",
+    "pdf2image==1.17.0",
+    "pdfkit==1.0.0",
+    "pdfminer-six==20260107",
+    "pdfplumber==0.11.10",
+    "pikepdf==10.13.0.post1",
+    "pillow==12.3.0",
+    "pip==25.3",
+    "playa-pdf==1.1.0",
+    "protobuf==7.36.2",
+    "psutil==7.2.2",
+    "pycairo==1.29.2",
+    "pycparser==3.11",
+    "pymdown-extensions==12.3",
+    "pyparsing==3.3.3",
+    "pypdf==7.2.0",
+    "pypdfium2==5.15.2",
+    "pytesseract==0.3.13",
+    "python-dateutil==2.9.0.post0",
+    "python-docx==1.2.0",
+    "python-pptx==1.0.2",
+    "pytz==2026.6",
+    "pyyaml==6.0.4",
+    "reportlab==5.1.0",
+    "requests==2.34.2",
+    "rlpycairo==0.4.0",
+    "seaborn==0.13.2",
+    "six==1.17.0",
+    "soupsieve==2.10",
+    "sympy==1.14.0",
+    "tabula-py==2.10.0",
+    "tabulate==0.10.0",
+    "typing-extensions==4.16.0",
+    "tzdata==2026.6",
+    "urllib3==2.8.0",
+    "wand==0.7.2",
+    "xlrd==2.0.2",
+    "xlsxwriter==3.3.4"
+  ]
+}

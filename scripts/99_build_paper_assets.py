@@ -1,28 +1,38 @@
-"""Phase 11: the paper's tables and figures, rebuilt from the files of results/.
+"""The paper's Tables 1-13 and Figures 1-5, rebuilt from the evaluation's files as the manuscript prints them.
 
-Every table and figure the paper may use is written under one consistent name (`tab_a1_retrieval.csv`,
-`fig_a2_trustworthiness.pdf`, ...) into the paper folder (config/paper_assets.yaml `output`), from the source
-files pinned in the same config. Nothing is recomputed that an analysis script computes: the tables select
-and format, the figures draw. The script makes no model call and reads no data/ file except the B2 workbook.
+Each table is a CSV whose header and cells are the printed text (a line break inside a cell is a newline);
+each figure is a PDF and a PNG. Everything is read from the source files pinned in config/paper_assets.yaml;
+nothing is recomputed that an analysis script computes: the tables select and format (rounded half up), the
+figures draw. Tables 1 and 3 are text (the gaps and the relevance definitions), written here as printed.
+Figure 1 is a diagram, drawn by the code it was first drawn with. The script makes no model call.
 
-Tables are CSV with the values formatted as the paper prints them (intervals "a to b", p-values "< 0.001").
-Figures are PDF and PNG with no title (captions belong to the manuscript); their notes are in ASSETS.csv.
+Figure 2 (the similarity map): panel (a) is drawn from the served map's coordinates and the outcome of each
+decision. Panel (b), the region around an uploaded fictitious notice with its ten pre-selected decisions, needs
+the assistant's placement of that notice (results/fig2_example.json); without that file the figure has panel (a)
+only, and ASSETS.csv says so.
 
-Outputs (replaced on every run: these are the paper's working copies; the record of each run is its manifest):
-  <paper>/ISWA/tables/tab_*.csv        the tables
-  <paper>/ISWA/figures/fig_*.{pdf,png} the figures (and the two agent graphs of Phase 2 as SVG)
-  <paper>/ISWA/tables/ASSETS.csv       one row per asset: file, caption note, source files with their hash,
-                                        the script and run manifest that wrote each source
+With --compare DOCX the rebuilt tables are compared, cell by cell, with the tables of a manuscript (tracked
+changes accepted: inserted text counts, deleted text does not); the differences are written to COMPARISON.md.
+The manuscript is only read.
+
+Outputs (replaced on every run: these are working copies; the record of each run is its manifest):
+  <paper>/IPM/release_assets/tables/Table_<n>.csv     the tables
+  <paper>/IPM/release_assets/figures/Figure_<n>.{pdf,png}
+  <paper>/IPM/release_assets/tables/ASSETS.csv        one row per asset: files, note, sources with their hash,
+                                                      the script and run manifest that wrote each source
+  <paper>/IPM/release_assets/tables/COMPARISON.md     with --compare
   results/99_build_paper_assets.manifest.json
 
 Usage:
-  uv run python scripts/99_build_paper_assets.py [--out-dir DIR] [--only tab_a1_retrieval fig_a5_context_size]
+  uv run python scripts/99_build_paper_assets.py [--out-dir DIR] [--only Table_5 Figure_4] [--compare DOCX]
 """
 
 from __future__ import annotations
 
 import argparse
-import shutil
+import re
+import zipfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import matplotlib
@@ -32,21 +42,21 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
-from matplotlib.ticker import MaxNLocator, PercentFormatter  # noqa: E402
+from matplotlib.patches import FancyBboxPatch, Rectangle  # noqa: E402
 
 from jm_eval import paper as P  # noqa: E402
 from jm_eval.io import load_config, resolve, sha256_file  # noqa: E402
 from jm_eval.manifest import RunManifest  # noqa: E402
+from jm_eval.stats import wilson_interval  # noqa: E402
 
 SCRIPT = "99_build_paper_assets"
-
-# palette of the phase figures (scripts/46, 73): version 2 blue, version 1 orange
-V2, V1, NEUTRAL, INK, MUTED, GRID = "#2a78d6", "#eb6834", "#6b6a66", "#0b0b0b", "#52514e", "#e4e3df"
-JUDGE = {"judge_a": V2, "judge_b": V1}
 MODES = ["full", "single_prompt", "no_legal_search", "no_precedents", "no_template"]
-METHOD_ORDER = ["M4", "M5", "M4c", "M4b", "M3", "M1", "M2", "M6", "M7"]
-
-plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 8, "axes.titlesize": 9, "pdf.fonttype": 42})
+TABLE5_ORDER = ["M4", "M5", "M3", "M4b", "M4c", "M1", "M2", "M7", "M6"]          # as Table 5 prints them
+FIGURE3_ORDER = ["M4", "M5", "M4c", "M4b", "M3", "M1", "M2", "M6", "M7"]         # as Figure 3 draws them
+SAME_PROVIDER = {"M5", "M4c", "M4b", "M3"}                                      # Figure 3: filled circles
+RELEVANCE = ["R-base", "R-base-relaxed", "R-prov", "R-cat", "R-cat-mistral", "R-cat-multi"]
+OUTCOMES = {"provido": "Granted", "parcialmente_provido": "Partly granted", "nao_provido": "Dismissed",
+            "nao_conhecido": "Not admitted", "extinto": "Closed"}
 
 TABLES: dict[str, tuple] = {}
 FIGURES: dict[str, tuple] = {}
@@ -66,698 +76,555 @@ def figure(name: str, note: str):
     return wrap
 
 
-# =========================================================================================== tables
-
-# ---------------------------------------------------------------------------- versions, B2, B3
-
-@table("tab_versions", "Version 1 (expert-evaluated) and version 2 (technically evaluated): the settings that differ "
-                       "(paper scope 'version difference' of the reproducibility table; ground rule 9).")
-def tab_versions(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("reproducibility", a)
-    t = t[t["paper_scope"] == "version difference"]
-    return t[["section", "setting", "v1", "v2"]].rename(columns={"section": "Component", "setting": "Setting",
-                                                                 "v1": "Version 1", "v2": "Version 2"})
+def frame(header: list[str], rows: list[list[str]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=header)
 
 
-@table("tab_b2_constructs", "B2: construct scores of the five experts (1-5 scale), with the bootstrap 95% interval over "
-                            "respondents and the exact one-sided Wilcoxon p against the neutral point 3 (smallest attainable "
-                            "p with N = 5: 0.031).")
-def tab_b2_constructs(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.excel("b2_workbook", "Constructs", a)
-    return pd.DataFrame({
-        "Construct": t["Construct"], "Items": t["Items"],
-        **{e: t[e].map(lambda x: P.f(x, 2)) for e in ["E1", "E2", "E3", "E4", "E5"]},
-        "Mean": t["Mean"].map(lambda x: P.f(x, 2)), "Median": t["Median"].map(lambda x: P.f(x, 2)),
-        "Bootstrap 95% CI": [P.interval(lo, hi, 2) for lo, hi in zip(t["Boot_CI95_low"], t["Boot_CI95_high"])],
-        "Wilcoxon p (> 3)": t["Wilcoxon_exact_p_one_sided"].map(lambda x: P.f(x, 3)),
-        "r_wg(j)": t["rwg_j"].map(lambda x: P.f(x, 2))})
-
-
-@table("tab_b3_themes", "B3: themes of the experts' open answers (theme x expert; 1 = present), coded by the author "
-                        "with the approved codebook.")
-def tab_b3_themes(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("b3_matrix", a)
-    return t.rename(columns={"theme": "Theme", "label": "Description", "n_experts": "Experts (of 5)"})
-
-
-# ---------------------------------------------------------------------------- A1
-
-@table("tab_a1_labels", "A1 silver labels: The author's audit of 60 decisions and a review of 100 decisions by a second "
-                        "model (GPT-5.4; 20 labels with planted errors, all caught). Wilson 95% intervals.")
-def tab_a1_labels(S: P.Sources, a: str) -> pd.DataFrame:
-    audit, review = S.json("a1_label_audit", a), S.json("a1_label_review", a)
-    rows = []
-    for key, label in [("legal_basis", "Legal basis (R-base)"), ("penalty_type", "Penalty type"),
-                       ("infringed_provision", "Infringed provision (R-prov)"), ("infraction_category", "Infraction category (R-cat)")]:
-        au, rv = audit[key], review.get(key)
-        rows.append({"Label": label,
-                     "Author's audit": P.share(au["correct"], au["judged"]),
-                     "Audit accuracy": P.pct(au["accuracy"]),
-                     "Audit Wilson 95%": P.interval(*au["wilson_95"]),
-                     "Second-model review": P.share(rv["correct"], rv["n"]) if rv else "",
-                     "Review share": P.pct(rv["share"]) if rv else "",
-                     "Review Wilson 95%": P.interval(*rv["wilson_95"]) if rv else ""})
-    cat = review["category"]
-    for pair, label in [("reviewer vs gemini", "Category: GPT-5.4 vs Gemini labels"),
-                        ("gemini vs mistral (corpus)", "Category: Gemini vs Mistral labels (whole corpus)"),
-                        ("gemini vs hugo", "Category: Gemini labels vs the author")]:
-        c = cat[pair]
-        rows.append({"Label": label, "Second-model review": f"{P.pct(c['agreement'])} agreement, kappa {P.f(c['kappa'], 2)}",
-                     "Review share": f"n = {c['n']:,}"})
-    return pd.DataFrame(rows).fillna("")
-
-
-def _a1_methods(S: P.Sources) -> dict:
-    return S.cfg["labels"]["methods"]
-
-
-@table("tab_a1_retrieval", "A1, comparison set (1,503 decisions in both versions), relevance R-base (identical set of "
-                           "specific legal provisions; 824 queries). nDCG@10 with its bootstrap 95% interval over queries.")
-def tab_a1_retrieval(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a1_main", a)
-    t = t[(t["scope"] == "comparison_set") & (t["relevance"] == "R-base")]
-    rows = []
-    for m in METHOD_ORDER:
-        r = t[t["method"] == m].set_index("metric")
-        rows.append({"Method": _a1_methods(S)[m], "Queries": int(r.loc["nDCG@10", "queries"]),
-                     **{k: P.f(r.loc[k, "mean"]) for k in ["P@5", "P@10", "R@5", "R@10", "MAP", "MRR", "nDCG@10"]},
-                     "nDCG@10 95% CI": P.interval(r.loc["nDCG@10", "ci_low"], r.loc["nDCG@10", "ci_high"]),
-                     "mAR": P.f(r.loc["mAR", "mean"])})
-    return pd.DataFrame(rows)
-
-
-@table("tab_a1_relevance", "A1: nDCG@10 under every relevance definition, on the comparison set (1,503 decisions) and the "
-                           "v2 corpus (2,390). R-base is primary; R-cat uses the Gemini category labels, R-cat-mistral the "
-                           "blind second labelling by Mistral Medium 3.")
-def tab_a1_relevance(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a1_main", a)
-    t = t[t["metric"] == "nDCG@10"]
-    rels = ["R-base", "R-base-relaxed", "R-prov", "R-cat", "R-cat-mistral", "R-cat-multi"]
-    rows = []
-    for scope, scope_label in [("comparison_set", "Comparison set"), ("v2", "v2 corpus")]:
-        for m in METHOD_ORDER:
-            r = t[(t["scope"] == scope) & (t["method"] == m)].set_index("relevance")
-            rows.append({"Scope": scope_label, "Method": _a1_methods(S)[m], **{rel: P.f(r.loc[rel, "mean"]) for rel in rels}})
-    return pd.DataFrame(rows)
-
-
-def p_text(p) -> str:
+def p_eq(p) -> str:
+    """'p < 0.001' or 'p = 0.015', as the contrasts print it."""
     s = P.pval(p)
     return f"p {s}" if s.startswith("<") else f"p = {s}"
 
 
-def _contrast(r) -> str:
-    return f"{P.signed(r['diff'])} ({P.interval(r['ci_low'], r['ci_high'])}), {p_text(r['p_holm'])}"
+def ci2(value: str, lo, hi, digits: int) -> str:
+    """A value and its interval on two lines of a cell."""
+    return f"{value}\n({P.interval(lo, hi, digits)})"
 
 
-@table("tab_a1_contrasts", "A1 planned contrasts: difference of means with its bootstrap 95% interval; p is the paired "
-                           "randomisation test, Holm-adjusted over the four contrasts.")
-def tab_a1_contrasts(S: P.Sources, a: str) -> pd.DataFrame:
+def row_of(t: pd.DataFrame, **where) -> pd.Series:
+    """The one row of `t` matching `where` (None matches an empty cell); stops if there is not exactly one."""
+    m = pd.Series(True, index=t.index)
+    for col, val in where.items():
+        m &= t[col].isna() if val is None else (t[col].astype(str) == str(val))
+    hit = t[m]
+    if len(hit) != 1:
+        raise ValueError(f"{len(hit)} rows match {where}")
+    return hit.iloc[0]
+
+
+# =========================================================================================== tables
+
+@table("Table_1", "Gaps in the literature and their consequences (text of the manuscript).")
+def table_1(S: P.Sources, a: str) -> pd.DataFrame:
+    return frame(["Gap", "What is unknown", "Consequence", "Closest work"], [
+        ["1", "How retrieval methods rank for case-to-case retrieval of administrative decisions when relevance is read from "
+              "the decisions’ own fields, and whether the ranking holds across relevance definitions",
+         "Retrieval claims cannot be tested outside the few jurisdictions with human labels", "Sekiguchi et al. (2026); Fernandes et al. (2027)"],
+        ["2", "How much neighborhood structure a two-dimensional legal map keeps, and how its setting should be chosen",
+         "Users may select precedents on distortions without knowing", "Akkucuk et al. (2013); Silva & Bacao (2022)"],
+        ["3", "Whether whole cases selected by similarity keep chat answers faithful, and how the number of cases in context changes this",
+         "Designers cannot decide how many cases to supply", "Liu et al. (2024); Cuconasu et al. (2024)"],
+        ["4", "Which components of a grounded drafting pipeline reduce invented case facts, and at what cost in coverage",
+         "Drafting tools cannot be tuned or trusted", "Siddhu et al. (2026);\nHan et al. (2025)"],
+        ["5", "Whether LLM judges are reliable for claim-level legal faithfulness: agreement with an audit, detection of planted "
+              "errors, same family against other families",
+         "Faithfulness figures may reflect the judge, not the system", "Pacheco et al. (2025); Fernandes et al. (2027)"]])
+
+
+@table("Table_2", "Decision outcomes: numbers and naming convention.")
+def table_2(S: P.Sources, a: str) -> pd.DataFrame:
+    n = S.json("review_summary", a)["corpus"]["outcomes"]
+    terms = {"provido": ("Provido", "Yes"), "parcialmente_provido": ("Parcialmente provido", "Yes"),
+             "nao_provido": ("Não provido", "Yes"), "nao_conhecido": ("Não conhecido", "No"), "extinto": ("Extinto", "No")}
+    return frame(["Outcome", "Portuguese term", "Merits examined?", "Decisions"],
+                 [[OUTCOMES[k], pt, merits, f"{n[k]:,}"] for k, (pt, merits) in terms.items()])
+
+
+@table("Table_3", "Relevance definitions derived from the decisions' own fields (text of the manuscript; the threshold "
+                  "is read from config/a1_labels.yaml).")
+def table_3(S: P.Sources, a: str) -> pd.DataFrame:
+    j = S.yaml("cfg_a1_labels", a)["relevance"]["jaccard_threshold"]
+    return frame(["Label type", "Definition", "Two decisions are relevant to each other when…", "Role"], [
+        ["Legal basis", "Strict", "their sets of specific provisions are identical", "Primary"],
+        ["", "Relaxed", f"the Jaccard overlap of their specific provisions is at least {j}", "Sensitivity"],
+        ["Infringed provision", "Primary or overlap", "they share the primary infringed provision, or the Jaccard overlap of the "
+                                                      f"provisions cited in the report and the vote is at least {j}", "Sensitivity"],
+        ["Infraction category", "Category (Gemini)", "they have the same primary category", "Sensitivity"],
+        ["", "Category (Mistral, blind)", "they have the same primary category in the second labeling", "Labeler independence"],
+        ["", "Category (any shared)", "they share any category, primary or secondary", "Sensitivity"]])
+
+
+@table("Table_4", "Audit of the silver labels by the first author and review by a second model (GPT-5.4); Wilson 95% intervals.")
+def table_4(S: P.Sources, a: str) -> pd.DataFrame:
+
+    audit, review = S.json("a1_label_audit", a), S.json("a1_label_review", a)
+
+    def pc(x) -> str:              # a share as a percentage with one decimal; a share of one prints as 100%
+        return "100%" if float(x) == 1.0 else P.pct(x, 1)
+
+    def cell(share, lo, hi) -> str:
+        return f"{pc(share)} ({pc(lo)} to {pc(hi)})"
+    rows = []
+    for key, label in [("legal_basis", "Legal basis"), ("infringed_provision", "Infringed provision")]:
+        au, rv = audit[key], review[key]
+        rows.append([label, P.share(au["correct"], au["judged"]), cell(au["accuracy"], *au["wilson_95"]),
+                     P.share(rv["correct"], rv["n"]), cell(rv["share"], *rv["wilson_95"])])
+    au, c = audit["infraction_category"], review["category"]["reviewer vs gemini"]
+    agree = round(c["agreement"] * c["n"])
+    rows.append(["Infraction category", P.share(au["correct"], au["judged"]), cell(au["accuracy"], *au["wilson_95"]),
+                 P.share(agree, c["n"]), cell(agree / c["n"], *wilson_interval(agree, c["n"]))])
+    return frame(["Label", "First author’s audit", "Accuracy (Wilson 95% CI)", "Second-model review", "Share correct (Wilson 95% CI)"], rows)
+
+
+@table("Table_5", "Retrieval benchmark under the strict legal-basis definition (leave-one-out); common subset, with "
+                  "nDCG@10 on its held-out queries and on the full corpus.")
+def table_5(S: P.Sources, a: str) -> pd.DataFrame:
+    t, held = S.csv("a1_main", a), S.csv("review_a1", a)
+    labels = S.cfg["labels"]["methods"]
+    common = t[(t["scope"] == "comparison_set") & (t["relevance"] == "R-base")]
+    full = t[(t["scope"] == "v2") & (t["relevance"] == "R-base") & (t["metric"] == "nDCG@10")]
+    held = held[(held["scope"] == "comparison_set") & (held["split"] == "held_out") & (held["relevance"] == "R-base")]
+    n_held = S.json("review_summary", a)["comparison_set_held_out_M4-M5"]["queries"]
+    n_full = int(row_of(full, method="M4")["queries"])
+    rows = []
+    for m in TABLE5_ORDER:
+        r = common[common["method"] == m].set_index("metric")
+        rows.append([labels[m], *(P.f(r.loc[k, "mean"]) for k in ("P@5", "R@5", "MAP", "MRR", "mAR")),
+                     ci2(P.f(r.loc["nDCG@10", "mean"]), r.loc["nDCG@10", "ci_low"], r.loc["nDCG@10", "ci_high"], 3),
+                     P.f(row_of(held, method=m)["nDCG@10"]), P.f(row_of(full, method=m)["mean"])])
+    return frame(["Method", "P@5", "R@5", "MAP", "MRR", "mAR", "nDCG@10\n(95% CI)", f"Held-out queries ({n_held:,})",
+                  f"Full corpus ({n_full:,})"], rows)
+
+
+@table("Table_6", "Planned contrasts: differences between methods in mean score (bootstrap 95% CI, Holm-adjusted p).")
+def table_6(S: P.Sources, a: str) -> pd.DataFrame:
     t = S.csv("a1_contrasts", a)
+    names = {"M4 - M3": "Fused − original method", "M4 - M5": "Fused − full report", "M4 - M4c": "Fused − compressed report",
+             "M4c - M4b": "Compression model: larger − smaller"}
     cols = [("R-base", "nDCG@10"), ("R-base", "R@5"), ("R-base", "mAR"), ("R-cat", "nDCG@10")]
     rows = []
-    for contrast in ["M4 - M3", "M4 - M5", "M4 - M4c", "M4c - M4b"]:
-        for scope, scope_label in [("comparison_set", "Comparison set"), ("v2", "v2 corpus")]:
-            sub = t[(t["contrast"] == contrast) & (t["scope"] == scope)]
-            row = {"Contrast": sub["label"].iloc[0], "Scope": scope_label}
-            for rel, metric in cols:
-                hit = sub[(sub["relevance"] == rel) & (sub["metric"] == metric)]
-                row[f"{rel} {metric}"] = _contrast(hit.iloc[0]) if len(hit) else ""
-            rows.append(row)
-    return pd.DataFrame(rows)
+    for contrast, scope, scope_label in [("M4 - M3", "comparison_set", "Common subset"), ("M4 - M3", "v2", "Full corpus"),
+                                         ("M4 - M5", "comparison_set", "Common subset"), ("M4 - M4c", "comparison_set", "Common subset"),
+                                         ("M4c - M4b", "comparison_set", "Common subset")]:
+        cells = []
+        for rel, metric in cols:
+            r = row_of(t, contrast=contrast, scope=scope, relevance=rel, metric=metric)
+            cells.append(f"{P.signed(r['diff'])} ({P.interval(r['ci_low'], r['ci_high'])}), {p_eq(r['p_holm'])}")
+        rows.append([names[contrast], scope_label, *cells])
+    return frame(["Contrast", "Scope", "Legal basis\n(strict), nDCG@10", "Legal basis\n(strict), R@5", "Legal basis\n(strict), mAR",
+                  "Category\n(Gemini), nDCG@10"], rows)
 
 
-@table("tab_a1_complexity", "A1, R-base nDCG@10, queries with one specific provision and with several: difference of means "
-                            "with its bootstrap 95% interval and Holm-adjusted p.")
-def tab_a1_complexity(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a1_complexity_contrasts", a)
-    t = t[(t["relevance"] == "R-base") & (t["metric"] == "nDCG@10")]
-    rows = []
-    for contrast in ["M4 - M3", "M4 - M5"]:
-        for scope, scope_label in [("comparison_set", "Comparison set"), ("v2", "v2 corpus")]:
-            sub = t[(t["contrast"] == contrast) & (t["scope"] == scope)].set_index("infractions")
-            rows.append({"Contrast": sub["label"].iloc[0], "Scope": scope_label,
-                         "One provision": _contrast(sub.loc["one"]), "Queries (one)": int(sub.loc["one", "queries"]),
-                         "Several provisions": _contrast(sub.loc["several"]), "Queries (several)": int(sub.loc["several", "queries"])})
-    return pd.DataFrame(rows)
-
-
-@table("tab_a1_heldout", "A1 check of the choice of the retrieval vector (Phase 4.1): nDCG@10 on the held-out half of the "
-                         "queries, which took no part in the choice (split by process). Fused 0.5 is version 2's vector.")
-def tab_a1_heldout(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a1_candidates", a)
-    t = t[(t["split"] == "held_out") & (t["metric"] == "nDCG@10")]
-    names = {"compressed": "Compression alone (v2 until v2.2)", "full": "Full report alone", "full_chunked": "Full report in chunks",
-             "fused_25": "Fused, 0.25 full", "fused_50": "Fused, 0.5 full (v2)", "fused_75": "Fused, 0.75 full",
-             "M3": _a1_methods(S)["M3"], "M2": "BM25", "M1": "TF-IDF"}
-    rels = ["R-base", "R-base-relaxed", "R-prov", "R-cat", "R-cat-mistral", "R-cat-multi"]
-    rows = []
-    for scope, scope_label in [("comparison_set", "Comparison set"), ("v2", "v2 corpus")]:
-        for m, label in names.items():
-            r = t[(t["scope"] == scope) & (t["method"] == m)].set_index("relevance")
-            rows.append({"Scope": scope_label, "Vector": label,
-                         "Queries (R-base / R-cat)": f"{int(r.loc['R-base', 'queries'])} / {int(r.loc['R-cat', 'queries'])}",
-                         **{rel: P.f(r.loc[rel, "mean"]) if rel in r.index else "" for rel in rels}})
-    return pd.DataFrame(rows)
-
-
-# ---------------------------------------------------------------------------- A2
-
-@table("tab_a2_map", "A2: the served map of version 2 against its own vectors (v2 corpus, 2,390 decisions), t-SNE on the "
-                     "same vectors, and each version's map on the comparison set (version 1: mean of five seeds of its "
-                     "setting). Same category / legal basis: share of a decision's 10 nearest neighbours with the same label.")
-def tab_a2_map(S: P.Sources, a: str) -> pd.DataFrame:
+@table("Table_7", "Validation of the served map against the embedding space (all decisions; k = 10).")
+def table_7(S: P.Sources, a: str) -> pd.DataFrame:
     t = S.csv("a2_metrics", a)
-    idx = t.set_index(["set", "projection", "metric"])["mean"]
-    cols = {"v2 served map (2,390)": ("v2_full", "frozen_v2"), "t-SNE, v2 vectors (2,390)": ("v2_full", "tsne_p30"),
-            "Embedding space, v2 (2,390)": ("v2_full", "original"),
-            "v1 map (1,503)": ("v1_comparison", "umap_n15_d0.1"), "v2 served map (1,503)": ("v2_comparison", "frozen_v2"),
-            "Embedding space, v1 (1,503)": ("v1_comparison", "original")}
-    metrics = [*(f"trustworthiness@{k}" for k in (5, 10, 20, 50)), *(f"continuity@{k}" for k in (5, 10, 20, 50)),
-               "knn_jaccard@10", "distance_spearman", "same_label@10/R-cat", "same_label@10/R-base"]
-    names = {"knn_jaccard@10": "kNN Jaccard@10", "distance_spearman": "Distance Spearman",
-             "same_label@10/R-cat": "Same category among 10 nearest", "same_label@10/R-base": "Same legal basis among 10 nearest"}
-    rows = []
-    for metric in metrics:
-        row = {"Metric": names.get(metric, metric.replace("@", " at k = ").capitalize())}
-        for label, (st, proj) in cols.items():
-            v = idx.get((st, proj, metric))
-            row[label] = P.f(v)
-        rows.append(row)
-    for label_metric, name in [("same_label_chance@10/R-cat", "Same category by chance"), ("same_label_chance@10/R-base", "Same legal basis by chance")]:
-        rows.append({"Metric": name, "Embedding space, v2 (2,390)": P.f(idx.get(("v2_full", "original", label_metric))),
-                     "Embedding space, v1 (1,503)": P.f(idx.get(("v1_comparison", "original", label_metric)))})
-    return pd.DataFrame(rows).fillna("")
+    t = t[t["set"] == "v2_full"].set_index(["projection", "metric"])["mean"]
+    cand = S.csv("a2_candidates", a).set_index("projection")
+    proj = ["frozen_v2", "tsne_p30", "pacmap", "pca"]
+    held = {"frozen_v2": "umap_n10_d0", "tsne_p30": "tsne_p30", "pacmap": "pacmap"}
+
+    def num(metric):
+        return [P.f(t[(p, metric)]) for p in proj] + ["-", "-"]
+
+    def share(metric):
+        return [P.pct(t[(p, metric)]) for p in proj] + [P.pct(t[("original", metric)]),
+                                                         P.pct(t[("original", metric.replace("same_label@", "same_label_chance@"))])]
+    rows = [["Trustworthiness", *num("trustworthiness@10")], ["Continuity", *num("continuity@10")],
+            ["Neighbor overlap (Jaccard)", *num("knn_jaccard@10")],
+            ["Neighbor overlap, held-out decisions placed on the map",
+             *[P.f(cand.loc[held[p], "holdout_knn_jaccard@10"]) if p in held else "-" for p in proj], "-", "-"],
+            ["Spearman correlation of distances", *num("distance_spearman")],
+            ["Same category among 10 nearest", *share("same_label@10/R-cat")],
+            ["Same legal basis among 10 nearest", *share("same_label@10/R-base")]]
+    return frame(["Metric", "Served map (UMAP)", "t-SNE,\nsame vectors", "PaCMAP,\nsame vectors", "PCA,\nsame vectors",
+                  "Embedding space", "Chance"], rows)
 
 
-# ---------------------------------------------------------------------------- A3
-
-@table("tab_a3_strategies", "A3 strategy selection (Phase 6.1) on the development sets: GPT-5.4 and Mistral Medium 3 as "
-                            "judges; the rule (coverage at most 0.10 below the baseline, no loss of templated answers or "
-                            "abstentions; then the lowest unsupported rate) was fixed before any strategy was scored.")
-def tab_a3_strategies(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a3_strategies", a)
-    return pd.DataFrame({
-        "Strategy": t["candidate"], "Description": t["label"],
-        "Unsupported rate": t["unsupported_rate"].map(P.f),
-        "Difference from baseline (95% CI)": [("" if P.is_missing(d) else f"{P.signed(d)} ({P.interval(lo, hi)})")
-                                               for d, lo, hi in zip(t["unsupported_rate_difference_from_baseline"],
-                                                                    t["unsupported_rate_ci_low_from_baseline"],
-                                                                    t["unsupported_rate_ci_high_from_baseline"])],
-        "Unsupported claims per answer": t["unsupported_claims_per_answer"].map(lambda x: P.f(x, 1)),
-        "Contradiction rate": t["contradiction_rate"].map(P.f),
-        "Coverage": t["coverage"].map(P.f),
-        "Templated correct": [P.share(c, n) for c, n in zip(t["templated_correct"], t["templated"])],
-        "Abstentions": [P.share(c, n) for c, n in zip(t["abstained"], t["unanswerable"])],
-        "Median latency, open answer (s)": t["latency_s_median_open"].map(lambda x: P.f(x, 1)),
-        "Cost per open answer": t["cost_usd_per_open_answer"].map(P.usd),
-        "Eligible": t["eligible"].map({True: "yes", False: "no"}), "Selected": t["selected"].map({True: "yes", False: ""})})
-
-
-def _a3(t: pd.DataFrame, section: str, group: str, metric: str, rater) -> pd.Series | None:
-    m = (t["section"] == section) & (t["group"] == group) & (t["metric"] == metric)
-    m &= t["rater"].isna() if rater is None else (t["rater"] == rater)
-    hit = t[m]
-    return hit.iloc[0] if len(hit) else None
-
-
-@table("tab_a3_chatbot", "A3 on the evaluated set (version 2 as frozen, 6 case sets of 10 decisions; 66 answers, 36 "
-                         "open): checks scored by code, and claim-level faithfulness of the open answers by each judge. "
-                         "Supported after the control: claims left 'not found' are re-judged against the full decision on a "
-                         "sample. Gemini 3.8 Flash (same family as the system) is reported separately, on the first runs only.")
-def tab_a3_chatbot(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a3_chatbot", a)
-    rows = []
-
-    def code(label, section, group, metric, fmt):
-        r = _a3(t, section, group, metric, "code")
-        rows.append({"Measure": label, "Code": fmt(r)})
-
-    code("Templated questions correct", "templated", "all", "accuracy", lambda r: f"{r['note'].split(' correct')[0]} (Wilson {P.interval(r['ci_low'], r['ci_high'], 2)})")
-    code("Unanswerable questions declined", "unanswerable", "all", "abstention_rate", lambda r: r["note"].split(";")[0].replace(" abstained", ""))
-    code("Process numbers cited in the answers", "citations", "all", "process_numbers_cited", lambda r: f"{int(r['value'])}")
-    code("... of decisions not supplied and not in the question", "citations", "all", "process_numbers_unknown", lambda r: f"{int(r['value'])}")
-    judges = ["judge_a", "judge_b", "judge_gemini"]
-    names = S.cfg["labels"]["judges"]
-    for label, metric, fmt in [
-            ("Claims judged", "faithfulness", lambda r: f"{int(r['n'])}"),
-            ("Supported", "faithfulness", lambda r: f"{P.f(r['value'])} ({P.interval(r['ci_low'], r['ci_high'])})"),
-            ("Supported after the control", "faithfulness_corrected", lambda r: P.f(r["value"])),
-            ("Contradicted (judge's label)", "contradiction_rate", lambda r: P.f(r["value"])),
-            ("Answers with a contradicted claim", "answers_with_a_contradicted_claim", lambda r: P.share(round(r["value"] * r["n"]), r["n"]))]:
-        row = {"Measure": label}
-        for j in judges:
-            r = _a3(t, "faithfulness", "all", metric, j)
-            row[names[j]] = fmt(r) if r is not None else ""
-        rows.append(row)
-    r = _a3(t, "miss_control", "all", "miss_rate", "judge_a (full text)")
-    rows.append({"Measure": "Retrieval-miss control: re-judged claims supported by the full decision",
-                 names["judge_a"]: f"{P.f(r['value'])} ({r['note'].split(' re-judged')[0]})"})
-    row = {"Measure": "Coverage of the reference points (95% CI)"}
-    for j in judges:
-        r = _a3(t, "completeness", "all", "coverage", j)
-        row[names[j]] = f"{P.f(r['value'])} ({P.interval(r['ci_low'], r['ci_high'])})"
-    rows.append(row)
-    for label, group, metric, fmt in [("Median latency, open answer (s)", "open", "latency_s_median", lambda v: P.f(v, 1)),
-                                      ("Cost per open answer", "open", "cost_usd_per_answer", P.usd),
-                                      ("Median prompt, tokens", "all", "prompt_tokens_median", lambda v: f"{v:,.0f}")]:
-        rows.append({"Measure": label, "Code": fmt(_a3(t, "system", group, metric, None)["value"])})
-    return pd.DataFrame(rows).fillna("")
-
-
-@table("tab_a3_judges", "A3 judges validated on their own task: The author's blind labels of 50 claims (supported against "
-                        "not supported; 'weighted' weights each pattern of the judges' labels by its share of all 1,463 "
-                        "claims), and planted control claims of known truth (55 true, 51 false).")
-def tab_a3_judges(S: P.Sources, a: str) -> pd.DataFrame:
+@table("Table_8", "Validity of the verifiers: agreement with the blind audit (supported against not supported) and planted controls.")
+def table_8(S: P.Sources, a: str) -> pd.DataFrame:
     audit = S.csv("a3_audit", a).set_index("rater")
     controls = S.csv("a3_controls", a)
     controls = controls[controls["controls"] == "all"].set_index("rater")
+    kappa = S.json("review_summary", a)["a3_claim_audit_kappa"]
     names = S.cfg["labels"]["judges"]
     rows = []
-    for rater in ["judge_a", "judge_b", "judge_gemini", "nli"]:
-        au = audit.loc[rater] if rater in audit.index else None
-        c = controls.loc[rater] if rater in controls.index else None
-        rows.append({
-            "Verifier": names[rater],
-            "Audited claims": int(au["claims"]) if au is not None else "",
-            "Agrees with the author": f"{P.share(au['same_supported_or_not'], au['claims'])} ({P.pct(au['same_supported_or_not_share'], 0)}; {P.interval(au['ci_low'], au['ci_high'], 2)})" if au is not None else "",
-            "Weighted to all claims": P.f(au["weighted_to_all_claims"], 2) if au is not None else "",
-            "Rejects claims the author supports": P.share(au["supported_by_hugo_rejected_by_rater"], au["supported_by_hugo"]) if au is not None else "",
-            "Accepts claims the author does not": P.share(au["not_supported_by_hugo_accepted_by_rater"], au["not_supported_by_hugo"]) if au is not None else "",
-            "True controls accepted": f"{P.share(c['true_accepted'], c['true_controls'])} ({c['true_accepted_ci']})" if c is not None else "",
-            "False controls rejected": f"{P.share(c['false_rejected'], c['false_controls'])} ({c['false_rejected_ci']})" if c is not None else ""})
-    return pd.DataFrame(rows)
+    for rater in ["judge_a", "judge_gemini", "judge_b", "nli"]:
+        au, c = audit.loc[rater], controls.loc[rater]
+        rows.append([names[rater],
+                     f"{P.share(au['same_supported_or_not'], au['claims'])} ({P.pct(au['same_supported_or_not_share'], 0)}; "
+                     f"{P.pct(au['ci_low'], 0)} to {P.pct(au['ci_high'], 0)})",
+                     P.f(kappa[rater]["kappa"], 2),
+                     P.share(au["supported_by_hugo_rejected_by_rater"], au["supported_by_hugo"]),
+                     P.share(au["not_supported_by_hugo_accepted_by_rater"], au["not_supported_by_hugo"]),
+                     P.share(c["true_accepted"], c["true_controls"]), P.share(c["false_rejected"], c["false_controls"])])
+    return frame(["Verifier", "Agreement with the first author (95% CI)", "Cohen’s kappa", "Rejects claims the author supports",
+                  "Accepts claims the author does not", "True controls accepted", "False controls rejected"], rows)
 
 
-# ---------------------------------------------------------------------------- A5
-
-@table("tab_a5_context", "A5: the chat with k decisions in its context (version 2; the Phase 6 questions, one answer each). "
-                         "k = 10 is production's setting; 'summary' gives each of 30 decisions as a short summary. "
-                         "Unsupported claims: not labelled supported by GPT-5.4 after the retrieval-miss control.")
-def tab_a5_context(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a5_context", a)
-    settings = [("k5", "k = 5"), ("k10", "k = 10"), ("k20", "k = 20"), ("k30", "k = 30"), ("h30", "Summary, k = 30")]
-
-    def get(setting, section, group, metric, rater):
-        m = (t["setting"] == setting) & (t["section"] == section) & (t["group"] == group) & (t["metric"] == metric)
-        m &= t["rater"].isna() if rater is None else (t["rater"] == rater)
-        hit = t[m]
-        return hit.iloc[0] if len(hit) else None
-
-    spec = [
-        ("Templated correct", ("templated", "all", "accuracy", "code"), lambda r: r["note"].replace(" correct", "")),
-        ("Open answers", ("faithfulness", "all", "unsupported_claims_per_answer", "judge_a"), lambda r: f"{int(r['n'])}"),
-        ("Claims per open answer", ("faithfulness", "all", "claims_per_answer", None), lambda r: P.f(r["value"], 0)),
-        ("Supported after the control, GPT-5.4 (95% CI)", ("faithfulness", "all", "faithfulness_corrected_ci", "judge_a"),
-         lambda r: f"{P.f(r['value'])} ({P.interval(r['ci_low'], r['ci_high'], 2)})"),
-        ("Supported after the control, Mistral Medium 3", ("faithfulness", "all", "faithfulness_corrected", "judge_b"), lambda r: P.f(r["value"])),
-        ("Unsupported claims per open answer, GPT-5.4", ("faithfulness", "all", "unsupported_claims_per_answer", "judge_a"), lambda r: P.f(r["value"], 1)),
-        ("Unsupported claims per open answer, Mistral Medium 3", ("faithfulness", "all", "unsupported_claims_per_answer", "judge_b"), lambda r: P.f(r["value"], 1)),
-        ("Contradicted, GPT-5.4 (judge's label)", ("faithfulness", "all", "contradiction_rate", "judge_a"), lambda r: P.f(r["value"])),
-        ("Median prompt, tokens", ("system", "open", "prompt_tokens_median", None), lambda r: f"{r['value']:,.0f}"),
-        ("Median latency, open answer (s)", ("system", "open", "latency_s_median", None), lambda r: P.f(r["value"], 0)),
-        ("Cost per open answer", ("system", "open", "cost_usd_per_answer", None), lambda r: P.usd(r["value"])),
-        ("Process numbers cited / unknown", ("citations", "all", "process_numbers_cited", "code"), None),
-    ]
-    rows = []
-    for label, key, fmt in spec:
-        row = {"Measure": label}
-        for s, s_label in settings:
-            if fmt is None:
-                cited, unknown = get(s, *key), get(s, "citations", "all", "process_numbers_unknown", "code")
-                row[s_label] = f"{int(cited['value'])} / {int(unknown['value'])}"
-            else:
-                r = get(s, *key)
-                row[s_label] = fmt(r) if r is not None else ""
-        rows.append(row)
-    paired = S.csv("a5_paired", a)
-    for rater, name in [("judge_a", "GPT-5.4"), ("judge_b", "Mistral Medium 3")]:
-        row = {"Measure": f"Paired difference from k = 10, supported after the control, {name} (95% CI)"}
-        for s, s_label in settings:
-            hit = paired[(paired["setting"] == s) & (paired["rater"] == rater)]
-            if len(hit):
-                h = hit.iloc[0]
-                row[s_label] = f"{P.signed(h['difference'])} ({P.interval(h['ci_low'], h['ci_high'], 2)}) vs {h['reference']}"
-        rows.append(row)
-    return pd.DataFrame(rows).fillna("")
+@table("Table_9", "Chat evaluation on the test set: checks and measurements by code.")
+def table_9(S: P.Sources, a: str) -> pd.DataFrame:
+    t = S.csv("a3_chatbot", a)
+    tmpl = row_of(t, section="templated", group="all", metric="accuracy", rater="code")
+    unans = row_of(t, section="unanswerable", group="all", metric="abstention_rate", rater="code")
+    cited = row_of(t, section="citations", group="all", metric="process_numbers_cited", rater="code")["value"]
+    unknown = row_of(t, section="citations", group="all", metric="process_numbers_unknown", rater="code")["value"]
+    lat = row_of(t, section="system", group="open", metric="latency_s_median", rater=None)["value"]
+    cost = row_of(t, section="system", group="open", metric="cost_usd_per_answer", rater=None)["value"]
+    prompt = row_of(t, section="system", group="all", metric="prompt_tokens_median", rater=None)["value"]
+    k = round(tmpl["value"] * tmpl["n"])
+    return frame(["Measure", "Result"], [
+        ["Templated questions correct", P.share(k, tmpl["n"])],
+        ["Unanswerable questions declined", P.share(round(unans["value"] * unans["n"]), unans["n"])],
+        ["Proceeding numbers cited / outside the supplied cases", f"{int(cited):,} / {int(unknown):,}"],
+        ["Median latency / cost per open answer", f"{P.f(lat, 1)} s / {P.usd(cost)}"],
+        ["Median prompt", f"{int(P.rounded(prompt, 0)):,} tokens"]])
 
 
-# ---------------------------------------------------------------------------- A4
+@table("Table_10", "Chat evaluation on the test set: claim-level judgments of the open answers by LLMs. Supported after the "
+                   "check: pooled over claims, with the 95% interval over questions of scripts/100.")
+def table_10(S: P.Sources, a: str) -> pd.DataFrame:
+    t, chat = S.csv("a3_chatbot", a), S.csv("review_chat", a)
+    judges = ["judge_a", "judge_b", "judge_gemini"]
+    names = S.cfg["labels"]["judges"]
+    rows = [["Claims judged", *(f"{int(row_of(t, section='faithfulness', group='all', metric='faithfulness', rater=j)['n']):,}" for j in judges)]]
+    r = [row_of(t, section="faithfulness", group="all", metric="faithfulness", rater=j) for j in judges]
+    rows.append(["Supported, from passages\n(95% CI)", *(ci2(P.f(x["value"]), x["ci_low"], x["ci_high"], 3) for x in r)])
+    cells = []
+    for j in judges:
+        v = row_of(t, section="faithfulness", group="all", metric="faithfulness_corrected", rater=j)["value"]
+        c = row_of(chat, setting="phase6", judge=j)
+        cells.append(ci2(P.f(v), c["ci_low"], c["ci_high"], 3))
+    rows.append(["Supported, after the check against full decisions\n(95% CI)", *cells])
+    r = [row_of(t, section="completeness", group="all", metric="coverage", rater=j) for j in judges]
+    rows.append(["Coverage of the reference points\n(95% CI)", *(ci2(P.f(x["value"]), x["ci_low"], x["ci_high"], 3) for x in r)])
+    return frame(["Measure", *(names[j] for j in judges)], rows)
 
-@table("tab_a4_versions", "A4: version 2 before (v2.6) and after (v2.7) the fact controls, on the same 15 test notices "
-                          "and precedents. Written drafts (lost drafts and the one draft citing its own source left out); "
-                          "means over notices; Wilcoxon signed-rank test over the 15 notices (9 for the accepted argument).")
-def tab_a4_versions(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a4_versions", a)
-    digits = {"estimated_invented": 1, "cost_usd": 3, "recall": 2, "accepted_raised": 2, "template_coverage": 2}
-    return pd.DataFrame({
-        "Measure": t["label"], "Notices": t["notices"],
-        "v2.6": [P.usd(v) if m == "cost_usd" else P.f(v, digits.get(m, 2)) for m, v in zip(t["metric"], t["mean_a"])],
-        "v2.7": [P.usd(v) if m == "cost_usd" else P.f(v, digits.get(m, 2)) for m, v in zip(t["metric"], t["mean_b"])],
-        "Notices higher / lower in v2.7": [f"{h} / {lo}" for h, lo in zip(t["notices_higher_in_b"], t["notices_lower_in_b"])],
-        "Wilcoxon p": t["wilcoxon_p"].map(P.pval)})
+
+@table("Table_11", "Effect of the number of decisions supplied as context. Unsupported claims per open answer: the point "
+                   "estimate of scripts/75, the interval over questions of scripts/100. Note a: cost at the prices of config/prices.yaml.")
+def table_11(S: P.Sources, a: str) -> pd.DataFrame:
+    t, chat = S.csv("a5_context", a), S.csv("review_chat", a)
+    settings = ["k5", "k10", "k20", "k30", "h30"]
+
+    def get(s, section, group, metric, rater):
+        return row_of(t, setting=s, section=section, group=group, metric=metric, rater=rater)
+
+    rows = [["Templated correct", *(get(s, "templated", "all", "accuracy", "code")["note"].replace(" correct", "") for s in settings)],
+            ["Claims per open answer", *(P.f(get(s, "faithfulness", "all", "claims_per_answer", None)["value"], 0) for s in settings)],
+            ["Supported after the control, GPT-5.4 (95% CI)",
+             *(ci2(P.f(r["value"]), r["ci_low"], r["ci_high"], 2) for r in (get(s, "faithfulness", "all", "faithfulness_corrected_ci", "judge_a") for s in settings))],
+            ["Supported after the control, Mistral Medium 3",
+             *(P.f(get(s, "faithfulness", "all", "faithfulness_corrected", "judge_b")["value"]) for s in settings)],
+            ["Unsupported claims per open answer, GPT-5.4 (95% CI)",
+             *(ci2(P.f(get(s, "faithfulness", "all", "unsupported_claims_per_answer", "judge_a")["value"], 1),
+                   row_of(chat, setting=s, judge="judge_a")["unsupported_low"], row_of(chat, setting=s, judge="judge_a")["unsupported_high"], 1)
+               for s in settings)],
+            ["Unsupported claims per open answer, Mistral Medium 3",
+             *(P.f(get(s, "faithfulness", "all", "unsupported_claims_per_answer", "judge_b")["value"], 1) for s in settings)],
+            ["Median prompt (tokens)", *(f"{int(P.rounded(get(s, 'system', 'open', 'prompt_tokens_median', None)['value'], 0)):,}" for s in settings)],
+            ["Median latency, open answer", *(f"{P.f(get(s, 'system', 'open', 'latency_s_median', None)['value'], 0)} s" for s in settings)],
+            ["Cost per open answer^a", *(P.usd(get(s, "system", "open", "cost_usd_per_answer", None)["value"]) for s in settings)]]
+    return frame(["Measure", "k = 5", "k = 10", "k = 20", "k = 30", "Summary mode, k = 30"], rows)
 
 
-@table("tab_a4_invented", "A4: estimated invented case facts per draft, by mode: GPT-5.4's classified passages times the "
-                          "share of each class the author found invented in a blind audit of 50 passages per version "
-                          "(range from the Wilson bounds of that share); and the share of drafts that claim the record of "
-                          "past offences was missing from the notice or added later (none of the 15 real appeals did).")
-def tab_a4_invented(S: P.Sources, a: str) -> pd.DataFrame:
-    v6, v7 = S.csv("a4_v26_invented", a).set_index("mode"), S.csv("a4_v27_invented", a).set_index("mode")
+ABLATION_ROWS = [("judge_a_legal_accuracy", "Legal accuracy (1–5)"), ("judge_a_fidelity_to_facts", "Fidelity to facts (1–5)"),
+                 ("judge_a_use_of_precedents", "Use of precedents (1–5)"), ("judge_a_structure", "Structure (1–5)"),
+                 ("judge_a_persuasiveness", "Persuasiveness (1–5)"), ("judge_a_rubric_mean", "Rubric mean"),
+                 ("recall", "Argument recall"), ("accepted_raised", "Accepted argument raised ({n} granted or partly granted)"),
+                 ("template_coverage", "Template coverage")]
+
+
+@table("Table_12", "Drafting ablation without fact controls (rubric by GPT-5.4, per-notice means; * different from the full "
+                   "pipeline after Holm correction).")
+def table_12(S: P.Sources, a: str) -> pd.DataFrame:
+    t = S.csv("a4_v26_ablation", a)
+    t = t[t["analysis"] == "main"].set_index("metric")
+    inv = S.csv("a4_v26_invented", a).set_index("mode")
+    raw_p = S.json("review_summary", a)["a4"]["ablation_raw_invented_v2.6"]["friedman_p"]
     modes = S.cfg["labels"]["modes"]
-    return pd.DataFrame([{
-        "Mode": modes[m],
-        "v2.6 invented per draft": f"{P.f(v6.loc[m, 'estimated_invented'], 2)} ({P.interval(v6.loc[m, 'low'], v6.loc[m, 'high'], 2)})",
-        "v2.7 invented per draft": f"{P.f(v7.loc[m, 'estimated_invented'], 2)} ({P.interval(v7.loc[m, 'low'], v7.loc[m, 'high'], 2)})",
-        "v2.6 past-offences claim": P.pct(v6.loc[m, "past_offences_claim_share"], 0),
-        "v2.7 past-offences claim": P.pct(v7.loc[m, "past_offences_claim_share"], 0)} for m in MODES])
-
-
-ABLATION_METRICS = {"judge_a_legal_accuracy": "Legal accuracy", "judge_a_fidelity_to_facts": "Fidelity to facts",
-                    "judge_a_use_of_precedents": "Use of precedents", "judge_a_structure": "Structure",
-                    "judge_a_persuasiveness": "Persuasiveness", "judge_a_rubric_mean": "Rubric mean",
-                    "recall": "Argument recall", "accepted_raised": "Accepted argument raised",
-                    "template_coverage": "Template coverage"}
-
-
-@table("tab_a4_ablation", "A4 ablation (rubric by GPT-5.4, 1-5): means over the 15 notices per mode, lost drafts scored as "
-                          "the worst outcome; Friedman test over notices; * different from the full pipeline after Holm "
-                          "correction (Wilcoxon). With 15 notices a difference that is not significant is inconclusive.")
-def tab_a4_ablation(S: P.Sources, a: str) -> pd.DataFrame:
     rows = []
-    modes = S.cfg["labels"]["modes"]
-    for version, src in [("v2.6", "a4_v26_ablation"), ("v2.7", "a4_v27_ablation")]:
-        t = S.csv(src, a)
-        t = t[t["analysis"] == "main"].set_index("metric")
-        for metric, label in ABLATION_METRICS.items():
-            r = t.loc[metric]
-            digits = 2
-            row = {"Version": version, "Measure": label, "Notices": int(r["notices"])}
-            for m in MODES:
-                star = "" if m == "full" else ("*" if r[f"holm_p_{m}"] < 0.05 else "")
-                row[modes[m]] = P.f(r[f"mean_{m}"], digits) + star
-            row["Friedman p"] = P.pval(r["friedman_p"])
-            rows.append(row)
-    return pd.DataFrame(rows)
+    for metric, label in ABLATION_ROWS:
+        r = t.loc[metric]
+        cells = [P.f(r[f"mean_{m}"], 2) + ("" if m == "full" or r[f"holm_p_{m}"] >= 0.05 else "*") for m in MODES]
+        rows.append([label.format(n=int(r["notices"])), *cells, P.pval(r["friedman_p"])])
+    rows.append(["Invented case facts per draft (range)",
+                 *(ci2(P.f(inv.loc[m, "estimated_invented"], 2), inv.loc[m, "low"], inv.loc[m, "high"], 2) for m in MODES), P.pval(raw_p)])
+    rows.append(["Drafts with the past-offenses claim", *(P.pct(inv.loc[m, "past_offences_claim_share"], 0) for m in MODES), ""])
+    return frame(["Measure", *(modes[m] for m in MODES), "Friedman p"], rows)
 
 
-@table("tab_a4_judges", "A4 rubric judges: mean score per criterion and ordinal Krippendorff's alpha between GPT-5.4 and "
-                        "Mistral Medium 3. The judges agree on the order of drafts more than on levels; the paper reports "
-                        "GPT-5.4's levels.")
-def tab_a4_judges(S: P.Sources, a: str) -> pd.DataFrame:
+VERSION_ROWS = [("estimated_invented", "Invented case facts per draft", 1), ("judge_a_fidelity_to_facts", "Fidelity to facts, GPT-5.4 (1–5)", 2),
+                ("judge_gemini_fidelity_to_facts", "Fidelity to facts, same-family judge (1–5)", 2),
+                ("judge_b_fidelity_to_facts", "Fidelity to facts, Mistral Medium 3 (1–5)", 2),
+                ("judge_a_legal_accuracy", "Legal accuracy, GPT-5.4 (1–5)", 2), ("judge_b_legal_accuracy", "Legal accuracy, Mistral Medium 3 (1–5)", 2),
+                ("judge_a_use_of_precedents", "Use of precedents, GPT-5.4 (1–5)", 2), ("judge_a_structure", "Structure, GPT-5.4 (1–5)", 2),
+                ("judge_a_persuasiveness", "Persuasiveness, GPT-5.4 (1–5)", 2), ("recall", "Argument recall", 2),
+                ("accepted_raised", "Accepted argument raised (granted or partly granted)", 2), ("template_coverage", "Template coverage", 2),
+                ("cost_usd", "Cost per draft", None)]
+
+
+@table("Table_13", "Drafts without and with the fact controls (all five conditions pooled per notice; written drafts only; "
+                   "Holm correction over the 13 rows).")
+def table_13(S: P.Sources, a: str) -> pd.DataFrame:
+    t = S.csv("review_a4", a).set_index("metric")
     rows = []
-    for version, src in [("v2.6", "a4_v26_agreement"), ("v2.7", "a4_v27_agreement")]:
-        t = S.csv(src, a)
-        for _, r in t.iterrows():
-            rows.append({"Version": version, "Criterion": r["criterion"].replace("_", " ").capitalize(), "Drafts": int(r["drafts"]),
-                         "GPT-5.4": P.f(r["mean_gpt"], 2), "Mistral Medium 3": P.f(r["mean_mistral"], 2),
-                         "Gemini 3.8 Flash": P.f(r["mean_gemini"], 2), "Alpha (GPT-5.4, Mistral)": P.f(r["alpha_ordinal"], 2)})
-    return pd.DataFrame(rows)
-
-
-@table("tab_a4_checks", "A4 checks by code, per version (225 drafts each: 15 notices x 5 modes x 3 runs): drafts lost (all "
-                        "to recitation blocks of the model), citations of precedents and of statute articles.")
-def tab_a4_checks(S: P.Sources, a: str) -> pd.DataFrame:
-    rows = []
-    for version, src in [("v2.6", "a4_v26_scores"), ("v2.7", "a4_v27_scores")]:
-        t = S.csv(src, a)
-        w = t[~t["lost"].astype(bool)]
-        graded = w[["statute_found", "statute_in_range", "statute_beyond"]].sum().sum()   # an unknown act is not graded
-        rows.append({"Version": version, "Drafts": len(t), "Written": len(w), "Lost": int(t["lost"].astype(bool).sum()),
-                     "Precedent citations": int(w["n_citations"].sum()),
-                     "... to a supplied precedent": int(w["cited_supplied"].sum()),
-                     "... to a corpus decision not supplied": int(w["cited_corpus_not_supplied"].sum()),
-                     "... process not in the corpus": int(w["process_not_in_corpus"].sum()),
-                     "... ruling number unresolved": int(w["ruling_unresolved"].sum()),
-                     "... ruling number of another decision": int(w["ruling_process_mismatch"].sum()),
-                     "Drafts citing their own source decision": int(w["cited_source"].astype(bool).sum()),
-                     "Statute articles graded": int(graded),
-                     "... beyond the act's last article": int(w["statute_beyond"].sum()),
-                     "... in range, not read (manual review)": int(w["statute_in_range"].sum()),
-                     "Statute articles of an act not in the lookup": int(w["statute_unknown_act"].sum())})
-    return pd.DataFrame(rows)
-
-
-@table("tab_a4_dev_arms", "A4 improvement round (development notices, one full-mode draft each, before v2.7 was frozen): "
-                          "the fact controls alone and together. Rule fixed beforehand: fewest invented facts per draft "
-                          "among eligible arms (recall drop at most 0.10; legal accuracy and use of precedents drops at "
-                          "most 0.5; at most 8 [VERIFICAR] markers per draft), the fewest controls within 0.5 of the best.")
-def tab_a4_dev_arms(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a4_dev_arms", a)
-    return pd.DataFrame({"Arm": t["arm"], "Invented per draft (estimated)": t["invented_estimate"].map(lambda x: P.f(x, 1)),
-                         "Argument recall": t["recall"].map(lambda x: P.f(x, 2)),
-                         "Legal accuracy": t["gpt_legal_accuracy"].map(lambda x: P.f(x, 1)),
-                         "Fidelity to facts": t["gpt_fidelity_to_facts"].map(lambda x: P.f(x, 1)),
-                         "Use of precedents": t["gpt_use_of_precedents"].map(lambda x: P.f(x, 1)),
-                         "[VERIFICAR] markers per draft": t["verify_markers"].map(lambda x: P.f(x, 1)),
-                         "Cost per draft": t["cost_usd"].map(P.usd), "Latency (s)": t["latency_s"].map(lambda x: P.f(x, 0)),
-                         "Eligible": t["eligible"].map({True: "yes", False: "no"}), "Selected": t["selected"].map({True: "yes", False: ""})})
-
-
-# ---------------------------------------------------------------------------- A6, failure modes
-
-@table("tab_a6_latency", "A6: latency and cost per call of version 2 as deployed (v2.7, legal search off), with v2.7 in "
-                         "full mode and v2.6 for comparison; 30 calls each, interleaved, one at a time, on a local server "
-                         "calling the cloud APIs (not production Cloud Run, not concurrent load). p50 with a bootstrap 95% CI.")
-def tab_a6_latency(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a6_latency", a)
-    names = {"map_view": "Map view", "case_upload": "Case upload", "chat": "Chat",
-             "v2.7_deployed": "Defense draft, as deployed (v2.7, no legal search)",
-             "v2.7_full": "Defense draft, v2.7 full pipeline", "v2.6_full": "Defense draft, v2.6 full pipeline"}
-    return pd.DataFrame({
-        "Endpoint": [names.get(u, u) for u in t["unit"]],
-        "Calls ok": [P.share(o, c) for o, c in zip(t["ok"], t["calls"])],
-        "Latency p50 (s)": [f"{P.f(x, 1)} ({P.f(lo, 1)} to {P.f(hi, 1)})" for x, lo, hi in
-                            zip(t["latency_p50_s"], t["latency_p50_ci_low_s"], t["latency_p50_ci_high_s"])],
-        "Latency p95 (s)": t["latency_p95_s"].map(lambda x: P.f(x, 1)),
-        "Model calls": t["model_calls_mean"].map(lambda x: P.f(x, 1)),
-        "Prompt tokens": t["prompt_tokens_mean"].map(lambda x: f"{x:,.0f}"),
-        "Output tokens": t["output_tokens_mean"].map(lambda x: f"{x:,.0f}"),
-        "USD per call": t["usd_mean"].map(P.usd)})
-
-
-@table("tab_a6_paired", "A6: defense arms paired by round (30 rounds; wall-clock): median difference, rounds in which the "
-                        "first arm was slower, and the Wilcoxon signed-rank p (Holm).")
-def tab_a6_paired(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("a6_paired", a)
-    names = {("v2.7_full", "v2.6_full"): "v2.7 − v2.6, full pipeline (the fact controls)",
-             ("v2.7_deployed", "v2.7_full"): "v2.7 as deployed − v2.7 full (no legal search)"}
-    return pd.DataFrame({"Contrast": [names[(x, y)] for x, y in zip(t["arm"], t["against"])],
-                         "Median difference (s)": t["median_difference_s"].map(lambda x: P.signed(x, 1)),
-                         "Rounds slower": [P.share(round(s * r), r) for s, r in zip(t["share_of_rounds_slower"], t["rounds"])],
-                         "Median ratio": t["median_ratio"].map(lambda x: P.f(x, 2)),
-                         "Wilcoxon p (Holm)": t["wilcoxon_p_holm"].map(P.pval)})
-
-
-@table("tab_failure_modes", "Failure modes of version 2: how each is detected and mitigated, the residual risk, and the "
-                            "rate measured in the evaluation.")
-def tab_failure_modes(S: P.Sources, a: str) -> pd.DataFrame:
-    t = S.csv("failure_modes", a)
-    return t[["failure", "detection", "mitigation", "residual_risk", "measured_rate", "measured_in"]].rename(columns={
-        "failure": "Failure mode", "detection": "Detection", "mitigation": "Mitigation", "residual_risk": "Residual risk",
-        "measured_rate": "Measured rate", "measured_in": "Measured in"})
+    for metric, label, digits in VERSION_ROWS:
+        r = t.loc[metric]
+        fmt = P.usd if digits is None else (lambda v, d=digits: P.f(v, d))
+        rows.append([label, fmt(r["mean_a"]), fmt(r["mean_b"]), f"{int(r['notices_higher_in_b'])} / {int(r['notices_lower_in_b'])}",
+                     P.pval(r["wilcoxon_p"]), P.pval(r["p_holm"])])
+    return frame(["Measure", "Without", "With", "Notices higher / lower", "Wilcoxon p", "Holm p"], rows)
 
 
 # =========================================================================================== figures
 
-def _style(ax, grid: str = "x") -> None:
-    for side in ("top", "right", "left"):
-        ax.spines[side].set_visible(False)
-    ax.spines["bottom"].set_color(GRID)
-    ax.tick_params(axis="both", length=0, colors=MUTED, labelsize=7.5)
-    getattr(ax, f"{grid}axis").grid(True, color=GRID, linewidth=0.6)
-    ax.set_axisbelow(True)
+@figure("Figure_1", "Components of the precedent assistant and the research question that evaluates each (diagram).")
+def figure_1(S: P.Sources, a: str):
+    blue = "#1f5fbf"
+    n = S.json("review_summary", a)["corpus"]["decisions"]
+    with plt.rc_context({"font.size": 10, "font.family": "DejaVu Sans"}):
+        fig, ax = plt.subplots(figsize=(10, 4.4))
+    ax.set_xlim(0, 100); ax.set_ylim(12, 56); ax.axis("off")
+
+    def box(x, y, w, h, t, fc="#f2f2f2", ec="#444", fs=7.6):
+        ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.3,rounding_size=1.2", fc=fc, ec=ec, lw=1))
+        ax.text(x + w / 2, y + h / 2, t, ha="center", va="center", fontsize=fs)
+
+    def arr(x1, y1, x2, y2):
+        ax.annotate("", xy=(x2, y2), xytext=(x1, y1), arrowprops=dict(arrowstyle="->", lw=1.1, color="#333"))
+
+    def tag(x, y, t):
+        ax.text(x, y, t, ha="center", va="center", fontsize=8.5, fontweight="bold", color="white",
+                bbox=dict(boxstyle="round,pad=0.25", fc=blue, ec="none"))
+    box(1, 42, 18, 10, f"CRSNSP decisions\n({n:,}; public)\nreport, vote, legal basis,\npenalty, outcome")
+    box(23, 47, 17, 6, "Full report\nembedding")
+    box(23, 38, 17, 7, "Extractive\ncompression\n→ embedding")
+    box(45, 42, 14, 10, "Fused vector\n(unit-length sum)", fc="#dbe7f7")
+    arr(19, 49, 23, 50); arr(19, 45, 23, 42); arr(40, 50, 45, 48.5); arr(40, 41.5, 45, 45)
+    box(64, 47, 18, 6, "Similarity retrieval\n(10 nearest decisions)"); tag(86, 50, "RQ1")
+    box(64, 38, 18, 6, "2-D similarity map\n(UMAP)"); tag(86, 41, "RQ2")
+    arr(59, 48.5, 64, 50); arr(59, 45, 64, 41)
+    box(1, 22, 17, 8, "User's case\n(uploaded notice)", fc="#fff3e6")
+    box(23, 22, 17, 8, "Same vector;\nplaced on the map")
+    box(45, 21, 14, 10, "10 most similar\ndecisions\npre-selected\n(user may change)", fc="#dbe7f7")
+    arr(18, 26, 23, 26); arr(40, 26, 45, 26)
+    box(64, 26, 18, 7, "Chat over whole cases\n+ literal-quote check"); tag(86, 29.5, "RQ3")
+    box(64, 15, 18, 8, "Defense drafting\n(precedents, template,\nfact controls)"); tag(86, 19, "RQ4")
+    arr(59, 27.5, 64, 29.5); arr(59, 24, 64, 20)
+    ax.text(92, 50, "silver labels,\naudited", fontsize=8, va="center"); ax.text(92, 41, "neighborhood\nmetrics", fontsize=8, va="center")
+    ax.text(92, 29.5, "validated\nLLM judges", fontsize=8, va="center"); ax.text(92, 19, "ablation,\nblind audit", fontsize=8, va="center")
+    return fig
 
 
-@figure("fig_a1_retrieval", "A1: nDCG@10 per method on the comparison set (1,503 decisions), with the bootstrap 95% "
-                            "interval over queries. Left: legal basis (R-base, primary; 824 queries). Right: infraction "
-                            "category (R-cat). Diamond: version 2; square: version 1. Each panel has its own scale.")
-def fig_a1_retrieval(S: P.Sources, a: str):
+FIG2_STYLE = {"Granted": ("#0072B2", "o"), "Partly granted": ("#F2C230", "^"), "Dismissed": ("#D55E00", "s"),
+              "Not admitted": ("#8C8C8C", "D"), "Closed": ("#000000", "X")}
+
+
+def _map_points(S: P.Sources, a: str) -> pd.DataFrame:
+    xy = np.load(S.path("map_coords", a))
+    hashes = S.text("map_hashes", a).split()
+    labels = pd.read_parquet(S.path("silver_labels", a), columns=["acordao_hash", "outcome"])
+    pts = pd.DataFrame({"acordao_hash": hashes, "x": xy[:, 0], "y": xy[:, 1]}).merge(labels, on="acordao_hash", how="left")
+    if pts["outcome"].isna().any() or len(pts) != len(hashes):
+        raise ValueError("every decision of the map must have an outcome label")
+    pts["class"] = pts["outcome"].map(OUTCOMES)
+    return pts
+
+
+def _scatter_outcomes(ax, pts: pd.DataFrame, size: float, edge: bool) -> None:
+    for name in ("Granted", "Dismissed", "Partly granted", "Not admitted", "Closed"):      # drawing order of the printed figure
+        colour, marker = FIG2_STYLE[name]
+        p = pts[pts["class"] == name]
+        ax.scatter(p["x"], p["y"], s=size * (.85 if marker in "sD" else 1.15), c=colour, marker=marker,
+                   linewidths=.4 if edge else 0, edgecolors="#333333" if edge else "white", zorder=2)
+
+
+@figure("Figure_2", "Similarity map shown by the assistant: (a) the decisions of the corpus colored by outcome, from the "
+                    "served map's coordinates; (b) the region around an uploaded fictitious notice with its ten pre-selected "
+                    "decisions, drawn only when results/fig2_example.json holds the assistant's placement of that notice.")
+def figure_2(S: P.Sources, a: str):
+    pts = _map_points(S, a)
+    try:
+        ex = S.json("fig2_example", a)
+    except P.MissingOptionalSource:
+        ex = None
+    with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 9, "pdf.fonttype": 42}):
+        if ex is None:
+            fig, axes = plt.subplots(1, 1, figsize=(4.4, 3.75))
+            axes = [axes]
+        else:
+            fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.75), gridspec_kw={"width_ratios": [1.25, 1]})
+        _scatter_outcomes(axes[0], pts, 7, edge=False)
+        axes[0].set_title(f"{'(a) ' if ex else ''}Full corpus ({len(pts):,} decisions)", fontsize=9, loc="left")
+        handles = [Line2D([], [], ls="", marker=m, ms=5.5, mfc=c, mec="none", label=n) for n, (c, m) in FIG2_STYLE.items()]
+        if ex is not None:
+            x0, x1, y0, y1 = ex["region"]
+            axes[0].add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, ec="#444", lw=.8, ls="--", zorder=5))
+            near = pts[pts["x"].between(x0, x1) & pts["y"].between(y0, y1)]
+            _scatter_outcomes(axes[1], near, 26, edge=True)
+            ring = pts[pts["acordao_hash"].isin(ex["preselected"])]
+            for ax, size in ((axes[0], 7), (axes[1], 26)):
+                ax.scatter(ring["x"], ring["y"], s=size * 4, facecolors="none", edgecolors="black", linewidths=1.2 if size > 7 else .8, zorder=3)
+                ax.scatter([ex["notice_xy"][0]], [ex["notice_xy"][1]], s=size * (5 if size > 7 else 7), marker="*", c="#8E2BAF",
+                           edgecolors="white", linewidths=.5, zorder=4)
+            axes[1].set(xlim=(x0, x1), ylim=(y0, y1))
+            axes[1].set_title("(b) Region around the uploaded notice", fontsize=9, loc="left")
+            handles += [Line2D([], [], ls="", marker="*", ms=10, mfc="#8E2BAF", mec="none", label="Uploaded notice"),
+                        Line2D([], [], ls="", marker="o", ms=7.5, mfc="none", mec="black", mew=1.2, label="Pre-selected (10 most similar)")]
+        for ax in axes:
+            ax.set(xticks=[], yticks=[])
+            for s in ax.spines.values():
+                s.set_visible(True); s.set_color("#9e9e9e"); s.set_linewidth(.6)
+        fig.legend(handles=handles, loc="lower center", ncol=4 if ex else 3, frameon=False, fontsize=8)
+        fig.tight_layout(rect=(0, .11 if ex else .13, 1, 1))
+    return fig
+
+
+@figure("Figure_3", "nDCG@10 of the nine retrieval methods under the six relevance definitions (common subset); the dotted "
+                    "line marks the fused vector.")
+def figure_3(S: P.Sources, a: str):
+    blue, grey = "#1f5fbf", "#666666"
     t = S.csv("a1_main", a)
-    t = t[(t["scope"] == "comparison_set") & (t["metric"] == "nDCG@10")]
-    labels = _a1_methods(S)
-    methods = METHOD_ORDER
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 0.32 * len(methods) + 0.9), sharey=True)
-    y = np.arange(len(methods))[::-1]
-    for ax, rel, title in zip(axes, ["R-base", "R-cat"], ["Legal basis (R-base)", "Infraction category (R-cat)"]):
-        sub = t[t["relevance"] == rel].set_index("method")
-        for pos, m in zip(y, methods):
-            colour, marker = {"M4": (V2, "D"), "M3": (V1, "s")}.get(m, (NEUTRAL, "o"))
-            r = sub.loc[m]
-            ax.plot([r["ci_low"], r["ci_high"]], [pos, pos], color=colour, linewidth=2, solid_capstyle="round")
-            ax.plot(r["mean"], pos, marker=marker, markersize=6.5, color=colour, markeredgecolor="white", markeredgewidth=1.0)
-        ax.set_title(title, loc="left", color=INK)
-        ax.set_ylim(-0.6, len(methods) - 0.4)
-        ax.set_xlabel("nDCG@10", color=MUTED)
-        _style(ax)
-    axes[0].set_yticks(y, [labels[m] for m in methods], color=INK)
-    fig.tight_layout(w_pad=2.0)
+    t = t[(t["scope"] == "comparison_set") & (t["metric"] == "nDCG@10")].set_index(["method", "relevance"])["mean"]
+    labels = dict(S.cfg["labels"]["methods"])
+    labels["M3"] = labels["M3"].replace(" (", "\n(")
+    defs = ["Legal basis\n(strict)", "Legal basis\n(relaxed)", "Infringed\nprovision", "Category\n(Gemini)",
+            "Category\n(Mistral, blind)", "Category\n(any shared)"]
+    with plt.rc_context({"font.size": 10, "font.family": "DejaVu Sans", "axes.spines.top": False, "axes.spines.right": False}):
+        fig, axs = plt.subplots(1, 6, figsize=(11, 3.9), sharey=True)
+        for j, (ax, rel) in enumerate(zip(axs, RELEVANCE)):
+            for i, m in enumerate(FIGURE3_ORDER):
+                y, v = len(FIGURE3_ORDER) - 1 - i, _as_printed(t[(m, rel)], 3)
+                if m == "M4":
+                    ax.plot(v, y, marker="D", ms=8, color=blue, zorder=3)
+                elif m in SAME_PROVIDER:
+                    ax.plot(v, y, marker="o", ms=6, color=grey)
+                else:
+                    ax.plot(v, y, marker="s", ms=6, mfc="white", color=grey)
+            ax.axvline(_as_printed(t[("M4", rel)], 3), color=blue, lw=0.6, ls=":")
+            ax.set_xlabel(defs[j], fontsize=9); ax.margins(x=0.12); ax.grid(axis="x", color="#e5e5e5"); ax.tick_params(axis="x", labelsize=8)
+            ax.spines["left"].set_visible(j == 0); ax.tick_params(axis="y", length=0)
+        axs[0].set_yticks(range(len(FIGURE3_ORDER)))
+        axs[0].set_yticklabels([labels[m] for m in FIGURE3_ORDER][::-1], fontsize=9)
     return fig
 
 
-@figure("fig_a2_trustworthiness", "A2: trustworthiness (top) and continuity (bottom) of two-dimensional maps against k. "
-                                  "Left: each version's map on the comparison set (1,503 decisions), each against its own "
-                                  "vectors. Right: version 2's served map on its corpus (2,390), with t-SNE, PaCMAP and PCA "
-                                  "on the same vectors. Bands: lowest to highest of five seeds (the served map is one fit).")
-def fig_a2_trustworthiness(S: P.Sources, a: str):
-    t = S.csv("a2_metrics", a)
-    idx = t.set_index(["set", "projection", "metric"])
-    ks = [5, 10, 20, 50]
-    panels = [("Comparison set (1,503)", [("v1_comparison", "umap_n15_d0.1", "Version 1 map", V1, "s", "-"),
-                                          ("v2_comparison", "frozen_v2", "Version 2 served map", V2, "D", "-")]),
-              ("Version 2 corpus (2,390)", [("v2_full", "frozen_v2", "Version 2 served map", V2, "D", "-"),
-                                            ("v2_full", "tsne_p30", "t-SNE", NEUTRAL, "o", "--"),
-                                            ("v2_full", "pacmap", "PaCMAP", NEUTRAL, "^", ":"),
-                                            ("v2_full", "pca", "PCA", NEUTRAL, "v", "-.")])]
-    fig, axes = plt.subplots(2, 2, figsize=(7.0, 5.0), sharex=True, sharey="row")
-    for row, metric in enumerate(["trustworthiness", "continuity"]):
-        for col, (title, series) in enumerate(panels):
-            ax = axes[row, col]
-            for st, proj, label, colour, marker, line in series:
-                v = idx.loc[[(st, proj, f"{metric}@{k}") for k in ks]]
-                if (v["fits"] > 1).any():
-                    ax.fill_between(ks, v["min"], v["max"], color=colour, alpha=0.15, linewidth=0)
-                ax.plot(ks, v["mean"], color=colour, linestyle=line, linewidth=1.6, marker=marker, markersize=5.5,
-                        markeredgecolor="white", markeredgewidth=0.8, label=label)
-            ax.set_xscale("log")
-            ax.set_xticks(ks, [str(k) for k in ks])
-            ax.minorticks_off()
-            _style(ax, "y")
-            if row == 0:
-                ax.set_title(title, loc="left", color=INK)
-            if row == 1:
-                ax.set_xlabel("k (nearest neighbours)", color=MUTED)
-        axes[row, 0].set_ylabel(metric.capitalize(), color=INK)
-    handles, names = {}, []
-    for ax in axes[0]:
-        for h, n in zip(*ax.get_legend_handles_labels()):
-            handles.setdefault(n, h)
-    fig.legend(list(handles.values()), list(handles), loc="lower center", ncol=len(handles), frameon=False, fontsize=7.5,
-               bbox_to_anchor=(0.5, 0.0))
-    fig.tight_layout(rect=(0, 0.05, 1, 1))
+def _as_printed(x, digits: int) -> float:
+    """A value as the paper prints it (rounded half up), which is what the figure plots."""
+    return float(P.f(x, digits).replace("−", "-"))
+
+
+@figure("Figure_4", "Unsupported claims per open answer (95% intervals over questions), median latency and cost per open "
+                    "answer by the number of decisions in the context; open markers: summary mode at k = 30.")
+def figure_4(S: P.Sources, a: str):
+    t, chat = S.csv("a5_context", a), S.csv("review_chat", a)
+    blue, orange, grey, grid = "#0072B2", "#D55E00", "#555555", "#e5e5e5"
+    k = [5, 10, 20, 30]
+
+    def unsupported(setting, judge):
+        v = row_of(t, setting=setting, section="faithfulness", group="all", metric="unsupported_claims_per_answer", rater=judge)["value"]
+        c = row_of(chat, setting=setting, judge=judge)
+        return tuple(_as_printed(x, 1) for x in (v, c["unsupported_low"], c["unsupported_high"]))
+
+    def system(setting, metric, digits):
+        return _as_printed(row_of(t, setting=setting, section="system", group="open", metric=metric, rater=None)["value"], digits)
+
+    gpt = [unsupported(s, "judge_a") for s in ("k5", "k10", "k20", "k30")]
+    mis = [unsupported(s, "judge_b") for s in ("k5", "k10", "k20", "k30")]
+    sg, sm = unsupported("h30", "judge_a"), unsupported("h30", "judge_b")
+
+    def bars(ax, xs, rows, **kw):
+        y = [r[0] for r in rows]
+        ax.errorbar(xs, y, yerr=[[r[0] - r[1] for r in rows], [r[2] - r[0] for r in rows]], capsize=2.5, elinewidth=1, lw=1.6, ms=5.5, **kw)
+    with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
+                         "axes.labelsize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8, "pdf.fonttype": 42}):
+        fig, ax = plt.subplots(1, 3, figsize=(7.2, 2.95))
+        bars(ax[0], [x - .35 for x in k], gpt, color=blue, marker="o", label="GPT-5.4")
+        bars(ax[0], [x + .35 for x in k], mis, color=orange, marker="s", ls="--", label="Mistral Medium 3")
+        bars(ax[0], [32.6], [sg], color=blue, marker="o", mfc="white", ls="")
+        bars(ax[0], [34.2], [sm], color=orange, marker="s", mfc="white", ls="")
+        ax[0].set(ylabel="Unsupported claims per answer", ylim=(0, 23), xlim=(3, 36))
+        ax[1].plot(k, [system(s, "latency_s_median", 0) for s in ("k5", "k10", "k20", "k30")], "-o", color=grey, ms=5.5)
+        ax[1].plot(30, system("h30", "latency_s_median", 0), "o", mfc="white", color=grey, ms=5.5)
+        ax[1].set(ylabel="Median latency (s)", ylim=(0, 60), xlim=(3, 32))
+        ax[2].plot(k, [system(s, "cost_usd_per_answer", 3) for s in ("k5", "k10", "k20", "k30")], "-o", color=grey, ms=5.5)
+        ax[2].plot(30, system("h30", "cost_usd_per_answer", 3), "o", mfc="white", color=grey, ms=5.5)
+        ax[2].set(ylabel="Cost per answer (USD)", ylim=(0, .18), xlim=(3, 32))
+        for x in ax:
+            x.set_xticks(k); x.grid(axis="y", color=grid); x.set_axisbelow(True); x.set_xlabel("Decisions in the context (k)")
+        fig.legend(handles=[Line2D([], [], ls="-", marker="o", color=blue, ms=5.5, label="GPT-5.4"),
+                            Line2D([], [], ls="--", marker="s", color=orange, ms=5.5, label="Mistral Medium 3"),
+                            Line2D([], [], ls="-", marker="o", color=grey, ms=5.5, label="System"),
+                            Line2D([], [], ls="", marker="o", color=grey, mfc="white", ms=5.5, label="Open markers: summary mode, k = 30")],
+                   loc="lower center", ncol=4, frameon=False)
+        fig.tight_layout(rect=(0, .08, 1, 1))
     return fig
 
 
-@figure("fig_a3_strategies", "A3 strategy selection on the development sets: unsupported rate (mean of GPT-5.4 and Mistral "
-                             "Medium 3) against coverage of the reference points. Dashed: the coverage limit (the baseline's "
-                             "less 0.10); the eligible strategy with the lowest unsupported rate was selected.")
-def fig_a3_strategies(S: P.Sources, a: str):
-    t = S.csv("a3_strategies", a)
-    limit = float(t.loc[t["candidate"] == "baseline", "coverage"].iloc[0]) - S.json("a3_selection", a)["rule"]["constraints"]["coverage_drop_max"]
-    fig, ax = plt.subplots(figsize=(4.6, 3.2))
-    ax.axvline(limit, color=MUTED, linestyle="--", linewidth=1)
-    ax.text(limit, t["unsupported_rate"].max() * 1.12, " coverage limit", color=MUTED, fontsize=7, va="bottom")
-    for _, r in t.iterrows():
-        colour = V2 if r["selected"] else (NEUTRAL if r["eligible"] else "#b5b4b0")
-        marker = "D" if r["selected"] else ("o" if r["eligible"] else "x")
-        ax.plot(r["coverage"], r["unsupported_rate"], marker=marker, markersize=7, color=colour, linestyle="none",
-                markeredgecolor="white" if marker != "x" else colour, markeredgewidth=1.0)
-        ax.annotate(r["candidate"], (r["coverage"], r["unsupported_rate"]), xytext=(5, 3), textcoords="offset points",
-                    fontsize=7, color=INK)
-    ax.set_xlabel("Coverage of the reference points", color=MUTED)
-    ax.set_ylabel("Unsupported rate (claims)", color=MUTED)
-    ax.set_ylim(0, t["unsupported_rate"].max() * 1.2)
-    _style(ax, "y")
-    fig.tight_layout()
-    return fig
-
-
-@figure("fig_a5_context_size", "A5: the chat with k decisions in its context. Unsupported claims per open answer after the "
-                                "control (GPT-5.4 and Mistral Medium 3, shaded 95% interval over questions), median latency and "
-                                "mean cost of an open answer. Open marker: each of 30 decisions given as a short summary.")
-def fig_a5_context_size(S: P.Sources, a: str):
-    t = S.csv("a5_context", a)
-    full, summary = [("k5", 5), ("k10", 10), ("k20", 20), ("k30", 30)], [("h30", 30)]
-
-    def val(setting, section, group, metric, rater):
-        m = (t["setting"] == setting) & (t["section"] == section) & (t["group"] == group) & (t["metric"] == metric)
-        m &= t["rater"].isna() if rater is None else (t["rater"] == rater)
-        r = t[m].iloc[0]
-        return r["value"], r["ci_low"], r["ci_high"]
-
-    panels = [("Unsupported claims per open answer", "faithfulness", "all", "unsupported_claims_per_answer", ["judge_a", "judge_b"]),
-              ("Median latency, open answer (s)", "system", "open", "latency_s_median", [None]),
-              ("Mean cost, open answer (USD)", "system", "open", "cost_usd_per_answer", [None])]
-    names = S.cfg["labels"]["judges"]
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6))
-    for ax, (title, section, group, metric, raters) in zip(axes, panels):
-        for rater in raters:
-            colour = JUDGE.get(rater, NEUTRAL)
-            pts = [(k, *val(s, section, group, metric, rater)) for s, k in full]
-            x, y = [p[0] for p in pts], [p[1] for p in pts]
-            ax.plot(x, y, color=colour, linewidth=1.8, marker="o" if rater != "judge_b" else "s", markersize=5.5,
-                    markeredgecolor="white", markeredgewidth=0.8, label=names.get(rater, "") if rater else None)
-            lo, hi = [p[2] for p in pts], [p[3] for p in pts]
-            if not any(P.is_missing(v) for v in lo):
-                ax.fill_between(x, lo, hi, color=colour, alpha=0.14, linewidth=0)
-            for s, k in summary:
-                ax.plot([k], [val(s, section, group, metric, rater)[0]], linestyle="none", marker="o" if rater != "judge_b" else "s",
-                        markersize=6.5, markerfacecolor="white", markeredgecolor=colour, markeredgewidth=1.4)
-        ax.set_xticks([5, 10, 20, 30])
-        ax.set_xlabel("k (decisions in the context)", color=MUTED)
-        ax.set_title(title, loc="left", color=INK, fontsize=8)
-        ax.set_ylim(bottom=0)
-        _style(ax, "y")
-    axes[0].legend(fontsize=7, frameon=False, loc="upper left")
-    fig.tight_layout()
-    return fig
-
-
-@figure("fig_a4_invented_facts", "A4: estimated invented case facts per draft, by drafting mode, before (v2.6) and after "
-                                 "(v2.7) the fact controls, 15 notices x 3 runs per mode. Bars: range from the Wilson bounds "
-                                 "of the share each version's blind audit found invented.")
-def fig_a4_invented_facts(S: P.Sources, a: str):
+@figure("Figure_5", "Invented case facts per draft without and with the fact controls, by ablation condition: estimates "
+                    "corrected by the blind audit, with the ranges from the audit's Wilson bounds.")
+def figure_5(S: P.Sources, a: str):
+    blue, orange, grid = "#0072B2", "#D55E00", "#e5e5e5"
     v6, v7 = S.csv("a4_v26_invented", a).set_index("mode"), S.csv("a4_v27_invented", a).set_index("mode")
     modes = S.cfg["labels"]["modes"]
-    fig, ax = plt.subplots(figsize=(5.2, 2.6))
-    y = np.arange(len(MODES))[::-1]
-    for table_, colour, marker, label, dy in [(v6, V1, "s", "v2.6", 0.13), (v7, V2, "D", "v2.7 (fact controls)", -0.13)]:
-        for pos, m in zip(y, MODES):
-            r = table_.loc[m]
-            ax.plot([r["low"], r["high"]], [pos + dy, pos + dy], color=colour, linewidth=2, solid_capstyle="round")
-            ax.plot(r["estimated_invented"], pos + dy, marker=marker, markersize=6, color=colour, markeredgecolor="white",
-                    markeredgewidth=0.8, label=label if m == MODES[0] else None)
-    ax.set_yticks(y, [modes[m] for m in MODES], color=INK)
-    ax.set_xlabel("Invented case facts per draft (estimated)", color=MUTED)
-    ax.set_xlim(left=0)
-    ax.legend(fontsize=7, frameon=False, loc="upper center", ncol=2, bbox_to_anchor=(0.5, -0.22))
-    _style(ax)
-    fig.tight_layout()
+
+    def rows(t):
+        return [tuple(_as_printed(t.loc[m, c], 2) for c in ("estimated_invented", "low", "high")) for m in MODES]
+    without, with_ = rows(v6), rows(v7)
+    with plt.rc_context({"font.family": "DejaVu Sans", "font.size": 9, "axes.spines.top": False, "axes.spines.right": False,
+                         "axes.labelsize": 9, "xtick.labelsize": 8, "ytick.labelsize": 8, "legend.fontsize": 8, "pdf.fonttype": 42}):
+        fig, ax = plt.subplots(figsize=(6.2, 2.9))
+        for i in range(len(MODES)):
+            y = len(MODES) - 1 - i
+            for t, d, c, m, lab in ((without, .15, orange, "s", "Without fact controls"), (with_, -.15, blue, "D", "With fact controls")):
+                ax.plot(t[i][1:], [y + d] * 2, color=c, lw=2.2, solid_capstyle="butt")
+                ax.plot(t[i][0], y + d, m, color=c, ms=7, mec="white", label=lab if i == 0 else None)
+        ax.set_yticks(range(len(MODES))); ax.set_yticklabels([modes[m] for m in MODES][::-1], fontsize=9)
+        ax.set(xlim=(0, 5.6), xlabel="Invented case facts per draft (audited estimate and range)")
+        ax.grid(axis="x", color=grid); ax.set_axisbelow(True); ax.tick_params(axis="y", length=0)
+        fig.legend(*ax.get_legend_handles_labels(), loc="upper center", ncol=2, frameon=False)
+        fig.tight_layout(rect=(0, 0, 1, .93))
     return fig
 
 
-@figure("fig_a4_ablation", "A4 ablation of version 2 (v2.7): means over the 15 notices per drafting mode (GPT-5.4 rubric, "
-                           "1-5; argument recall and template coverage as shares), lost drafts scored as the worst outcome. "
-                           "Filled: different from the full pipeline after Holm correction; hollow: not.")
-def fig_a4_ablation(S: P.Sources, a: str):
-    t = S.csv("a4_v27_ablation", a)
-    t = t[t["analysis"] == "main"].set_index("metric")
-    metrics = ["judge_a_use_of_precedents", "judge_a_persuasiveness", "judge_a_legal_accuracy", "judge_a_fidelity_to_facts",
-               "recall", "template_coverage"]
-    modes = S.cfg["labels"]["modes"]
-    fig, axes = plt.subplots(1, len(metrics), figsize=(7.4, 2.5), sharey=True)
-    y = np.arange(len(MODES))[::-1]
-    for ax, metric in zip(axes, metrics):
-        r = t.loc[metric]
-        for pos, m in zip(y, MODES):
-            sig = m == "full" or r[f"holm_p_{m}"] < 0.05
-            colour = V2 if m == "full" else NEUTRAL
-            ax.plot(r[f"mean_{m}"], pos, marker="D" if m == "full" else "o", markersize=6, linestyle="none",
-                    color=colour, markerfacecolor=colour if sig else "white", markeredgecolor=colour, markeredgewidth=1.2)
-        ax.axvline(r["mean_full"], color=V2, linewidth=0.8, alpha=0.4)
-        ax.set_title(f"{ABLATION_METRICS[metric]}\nFriedman {p_text(r['friedman_p'])}", loc="left", color=INK, fontsize=7.5)
-        ax.margins(x=0.18)
-        ax.xaxis.set_major_locator(MaxNLocator(3))
-        _style(ax)
-        if metric in {"recall", "template_coverage"}:
-            ax.xaxis.set_major_formatter(PercentFormatter(1.0, decimals=1 if metric == "recall" else 0))
-    axes[0].set_yticks(y, [modes[m] for m in MODES], color=INK)
-    fig.tight_layout(w_pad=1.6)
-    return fig
+# =========================================================================================== comparison
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
-COPIED = {"fig_c1_agent_graph_v1": ("agent_graph_v1", "Version 1's agent graph (LangGraph fixed sequence), from the tagged code (Phase 2)."),
-          "fig_c1_agent_graph_v2": ("agent_graph_v27", "Version 2's agent graph (Google ADK) at v2.7, with the fact controls, from the tagged code (Phases 2 and 11).")}
+def docx_tables(path: Path) -> list[list[list[str]]]:
+    """The tables of a .docx as printed with tracked changes accepted: the text of w:t (w:delText is deleted text)."""
+    root = ET.fromstring(zipfile.ZipFile(path).read("word/document.xml"))
+    out = []
+    for tbl in root.iter(W + "tbl"):
+        rows = []
+        for tr in tbl.findall(W + "tr"):
+            cells = []
+            for tc in tr.findall(W + "tc"):
+                paras = ["".join(t.text or "" for t in p.iter(W + "t")) for p in tc.iter(W + "p")]
+                cells.append("\n".join(x for x in paras if x))
+            rows.append(cells)
+        out.append(rows)
+    return out
+
+
+def _norm_cell(s: str) -> str:
+    s = str(s).replace("\u2212", "-").replace("\u2013", "-").replace("^", "").replace("\u2019", "'")
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def compare_tables(built: dict[str, pd.DataFrame], docx: Path) -> tuple[str, int]:
+    printed = docx_tables(docx)
+    lines, n_diff = [f"# Rebuilt tables against the manuscript", "", f"Manuscript: `{docx.name}` (tracked changes accepted).", ""], 0
+    for i, rows in enumerate(printed, 1):
+        name = f"Table_{i}"
+        if name not in built:
+            lines += [f"## {name}", "", "Not rebuilt in this run.", ""]
+            continue
+        ours = [list(built[name].columns)] + built[name].astype(str).values.tolist()
+        diffs = []
+        if len(ours) != len(rows) or any(len(a) != len(b) for a, b in zip(ours, rows)):
+            diffs.append(f"shape: rebuilt {len(ours)} rows x {len(ours[0])}, printed {len(rows)} rows x {len(rows[0])}")
+        for r, (a, b) in enumerate(zip(ours, rows)):
+            for c, (x, y) in enumerate(zip(a, b)):
+                if _norm_cell(x) != _norm_cell(y):
+                    where = "header" if r == 0 else f"row {r} ({_norm_cell(a[0])[:50]})"
+                    diffs.append(f"{where}, column {c + 1} ({_norm_cell(ours[0][c])[:40]}): printed {_norm_cell(y)!r}, files give {_norm_cell(x)!r}")
+        n_diff += len(diffs)
+        cells = sum(len(r) for r in rows)
+        lines += [f"## {name}", "", f"{cells} printed cells; {'all equal' if not diffs else f'{len(diffs)} differ'}.", ""]
+        lines += [f"- {d}" for d in diffs] + ([""] if diffs else [])
+    return "\n".join(lines), n_diff
 
 
 # =========================================================================================== main
@@ -765,7 +632,8 @@ COPIED = {"fig_c1_agent_graph_v1": ("agent_graph_v1", "Version 1's agent graph (
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out-dir", help="write tables/ and figures/ under this folder instead of the paper folder")
-    ap.add_argument("--only", nargs="+", help="build only these assets")
+    ap.add_argument("--only", nargs="+", help="build only these assets (e.g. Table_5 Figure_4)")
+    ap.add_argument("--compare", help="a manuscript .docx whose tables the rebuilt ones are compared with (read only)")
     ap.add_argument("--allow-stale", action="store_true", help="build even if a pinned source is not the newest version")
     args = ap.parse_args()
 
@@ -774,13 +642,17 @@ def main() -> int:
     problems = S.check()
     if problems and not args.allow_stale:
         raise SystemExit("Pinned sources need attention (config/paper_assets.yaml):\n  " + "\n  ".join(problems))
+    base = resolve(load_config("paths")["paper_folder"])
     if args.out_dir:
         tables_dir, figures_dir = Path(args.out_dir) / "tables", Path(args.out_dir) / "figures"
     else:
-        base = resolve(load_config("paths")["paper_folder"])
         if not base.is_dir():
             raise SystemExit(f"The paper folder ({base}) does not exist here: give --out-dir")
         tables_dir, figures_dir = base / cfg["output"]["tables"], base / cfg["output"]["figures"]
+    for d in (tables_dir, figures_dir):
+        for forbidden in cfg["output"].get("forbidden", []):
+            if d.resolve().is_relative_to((base / forbidden).resolve()):
+                raise SystemExit(f"{d} is inside {forbidden}, which this script never writes to")
     tables_dir.mkdir(parents=True, exist_ok=True)
     figures_dir.mkdir(parents=True, exist_ok=True)
     wanted = set(args.only) if args.only else None
@@ -788,27 +660,25 @@ def main() -> int:
 
     with RunManifest(SCRIPT, resolve(load_config("paths")["results"]), record_outputs=False,
                      params={"out_tables": str(tables_dir), "out_figures": str(figures_dir), "only": args.only,
+                             "compare": Path(args.compare).name if args.compare else None,
                              "allow_stale": args.allow_stale, "stale": problems}) as run:
-        records = []
+        records, built = [], {}
         for name, (fn, note) in TABLES.items():
             if wanted and name not in wanted:
                 continue
             out = tables_dir / f"{name}.csv"
             try:
-                table = fn(S, name)
+                tab = fn(S, name)
             except P.MissingOptionalSource as e:
                 records.append((name, "table (not built)", [], f"{note} Not built: {e.note}."))
                 continue
-            table.to_csv(out, index=False)
+            tab.to_csv(out, index=False)
+            built[name] = tab
             records.append((name, "table", [out], note))
         for name, (fn, note) in FIGURES.items():
             if wanted and name not in wanted:
                 continue
-            try:
-                fig = fn(S, name)
-            except P.MissingOptionalSource as e:
-                records.append((name, "figure (not built)", [], f"{note} Not built: {e.note}."))
-                continue
+            fig = fn(S, name)
             outs = []
             for fmt in cfg["output"]["figure_formats"]:
                 out = figures_dir / f"{name}.{fmt}"
@@ -816,13 +686,10 @@ def main() -> int:
                             metadata={"CreationDate": None} if fmt == "pdf" else None)
                 outs.append(out)
             plt.close(fig)
-            records.append((name, "figure", outs, note))
-        for name, (src, note) in COPIED.items():
-            if wanted and name not in wanted:
-                continue
-            out = figures_dir / f"{name}.svg"
-            shutil.copyfile(S.path(src, name), out)
-            records.append((name, "figure (copied)", [out], note))
+            kind = "figure"
+            if name == "Figure_2" and "fig2_example" in S.missing_optional():
+                kind, note = "figure (panel (a) only)", f"{note} Panel (b) not drawn: {S.optional['fig2_example']}."
+            records.append((name, kind, outs, note))
 
         rows = []
         for name, kind, outs, note in records:
@@ -839,17 +706,23 @@ def main() -> int:
                                                     for s, p in prod.items())})
             for o in outs:
                 run.add_output(o, note)
-        assets = pd.DataFrame(rows)
         if not wanted:
             assets_path = tables_dir / "ASSETS.csv"
-            assets.to_csv(assets_path, index=False)
+            pd.DataFrame(rows).to_csv(assets_path, index=False)
             run.add_output(assets_path, "index of the paper's assets and their sources")
-        run.data["summary"] = {"tables": sum(r[1] == "table" for r in records),
-                               "figures": sum(r[1].startswith("figure") and "not built" not in r[1] for r in records),
-                               "not_built": [r[0] for r in records if "not built" in r[1]]}
-        print(f"{run.data['summary']['tables']} tables -> {tables_dir}\n{run.data['summary']['figures']} figures -> {figures_dir}")
-        if run.data["summary"]["not_built"]:
-            print("not built (source absent):", ", ".join(run.data["summary"]["not_built"]))
+        summary = {"tables": len(built), "figures": sum(r[1].startswith("figure") for r in records),
+                   "partial": [r[0] for r in records if "only" in r[1]]}
+        if args.compare:
+            text, n_diff = compare_tables(built, Path(args.compare))
+            cmp_path = tables_dir / "COMPARISON.md"
+            cmp_path.write_text(text, encoding="utf-8")
+            run.add_output(cmp_path, "rebuilt tables against the manuscript's")
+            summary["cells_that_differ"] = n_diff
+            print(f"comparison with {Path(args.compare).name}: {n_diff} cells differ -> {cmp_path}")
+        run.data["summary"] = summary
+        print(f"{summary['tables']} tables -> {tables_dir}\n{summary['figures']} figures -> {figures_dir}")
+        if summary["partial"]:
+            print("drawn in part (optional source absent):", ", ".join(summary["partial"]))
     return 0
 
 

@@ -1,0 +1,471 @@
+{
+  "run_id": "20261228T182228Z-8849196d",
+  "script": "100_review_checks",
+  "argv": [
+    "scripts/100_review_checks.py"
+  ],
+  "models": {},
+  "params": {
+    "rrf_k": 60,
+    "resamples": 10000,
+    "methods": [
+      "M4",
+      "M5",
+      "M3",
+      "M4b",
+      "M4c",
+      "M1",
+      "M2",
+      "M6",
+      "M7"
+    ]
+  },
+  "seeds": {
+    "bootstrap": 20260926
+  },
+  "inputs": [
+    {
+      "path": "data/v2/corpus_v2_rebuilt_20261009.parquet",
+      "sha256": "2918f3ebed6c3b969c7274c3a18762c26b3ace17b09d286e2ca12102153128a4"
+    },
+    {
+      "path": "data/v2/a4/precedents.json",
+      "sha256": "8ed317bf2b76881d03bca2051b574fbf7f6f6c07142d637a5fbad7745ef54898"
+    },
+    {
+      "path": "results/a3_claims_4.parquet",
+      "sha256": "e75f67aa0cd320d36917c43bc5a2671594e7f32572185991106f3a995ecd2315",
+      "setting": "phase6"
+    },
+    {
+      "path": "data/v2/a5/k5/claims.parquet",
+      "sha256": "b247faef2c0dd23687b6616f94a9c41b4884e6b663020f2a3ddd3749ad1f862a",
+      "setting": "k5"
+    },
+    {
+      "path": "data/v2/a5/k10/claims.parquet",
+      "sha256": "d63a357e67731504404602968433cca5b5a6f91412edf11038262affdb7f24f6",
+      "setting": "k10"
+    },
+    {
+      "path": "data/v2/a5/k20/claims_2.parquet",
+      "sha256": "d64d213e5607ebf655950e8d176fe6cc9ccd8f09c5a3c9d1ed22de00bf731b50",
+      "setting": "k20"
+    },
+    {
+      "path": "data/v2/a5/k30/claims_2.parquet",
+      "sha256": "44d5b1044d8e7b3f022b262c74b8d5412de65b95c54a2392f8095051d43c6feb",
+      "setting": "k30"
+    },
+    {
+      "path": "data/v2/a5/h30/claims_2.parquet",
+      "sha256": "166132af9b904cf54fb450d901e3044826f1018735d7a2e605197cc8190fd504",
+      "setting": "h30"
+    },
+    {
+      "path": "results/a4_drafting_scores_3.csv",
+      "sha256": "7f53ab9dd1fce4ed5a336007870808ded1c8129bcbe389de7e8685aa42548a0a",
+      "version": "v2.6"
+    },
+    {
+      "path": "data/v2/a4/fact_kinds_2.jsonl",
+      "sha256": "202613ad1eebbab9a078921ddbe94549bcda1f8b41831c179f82cdca35644402",
+      "version": "v2.6"
+    },
+    {
+      "path": "results/a4_fact_audit_agreement_3.csv",
+      "sha256": "7d9111f41c03b3d59d9ff43ec8e11e304df9c72d85d1b9be1712808668fe6057",
+      "version": "v2.6"
+    },
+    {
+      "path": "results/a4_v27_drafting_scores.csv",
+      "sha256": "8f71fac07fb3c58c00a0fc171e4d539a581c7bbad050343e7f98214df8d69ba9",
+      "version": "v2.7"
+    },
+    {
+      "path": "data/v2/a4_v27/fact_kinds.jsonl",
+      "sha256": "d5b3b6ff7a8f4892dcaf8eab9338caf2b6a53b3867144a25a7ed909c756c98bf",
+      "version": "v2.7"
+    },
+    {
+      "path": "results/a4_v27_fact_audit_agreement_2.csv",
+      "sha256": "403f796779b90e02b385a74713cb22bf89bfdb866d662b514323521eac62121b",
+      "version": "v2.7"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "results/review_a1_checks.csv",
+      "sha256": "b27bff0d385135db79792cd6ce7baf5b3f06e1eb8a15a7a1c8aa908a5014bc65",
+      "bytes": 27789
+    },
+    {
+      "path": "results/review_chat_intervals.csv",
+      "sha256": "8a097e256b4e22068dafc2215dd2ef71d42f945df04137127985bb0c1443c4c3",
+      "bytes": 1185
+    },
+    {
+      "path": "results/review_a4_versions.csv",
+      "sha256": "e5361036d0d4720eab261fc08ffaf2993446e5a4fe480a2847330154ff3af47c",
+      "bytes": 2199
+    },
+    {
+      "path": "results/review_summary.json",
+      "sha256": "5f889eb921231e8e14ca3a4b7f9d71cd553c52adcbe4916cd4d9cdc596bb0e47",
+      "bytes": 3701
+    }
+  ],
+  "summary": {
+    "tau_with_strict": {
+      "comparison_set": {
+        "R-base-relaxed": 0.833,
+        "R-prov": 0.667,
+        "R-cat": 0.722,
+        "R-cat-mistral": 0.722,
+        "R-cat-multi": 0.667,
+        "R-cat-multi-mistral": 0.667
+      },
+      "v2": {
+        "R-base-relaxed": 0.833,
+        "R-prov": 0.611,
+        "R-cat": 0.778,
+        "R-cat-mistral": 0.778,
+        "R-cat-multi": 0.722,
+        "R-cat-multi-mistral": 0.667
+      }
+    },
+    "fused_minus_full_by_length": [
+      {
+        "scope": "comparison_set",
+        "tokens": "up to 512",
+        "queries": 17,
+        "diff": 0.0033734355897089515,
+        "ci_low": -0.06096999367787095,
+        "ci_high": 0.0693158340325627,
+        "p": 0.8631136886311369
+      },
+      {
+        "scope": "comparison_set",
+        "tokens": "513 to 2048",
+        "queries": 475,
+        "diff": 0.018885135824990195,
+        "ci_low": 0.005140905516412386,
+        "ci_high": 0.03197572251249022,
+        "p": 0.006399360063993601
+      },
+      {
+        "scope": "comparison_set",
+        "tokens": "over 2048",
+        "queries": 332,
+        "diff": 0.023592258589137077,
+        "ci_low": 0.008068117994627203,
+        "ci_high": 0.03907676684458649,
+        "p": 0.0040995900409959
+      },
+      {
+        "scope": "v2",
+        "tokens": "up to 512",
+        "queries": 66,
+        "diff": 0.034689729041241325,
+        "ci_low": 0.01091827904343639,
+        "ci_high": 0.06106645139064403,
+        "p": 0.0084991500849915
+      },
+      {
+        "scope": "v2",
+        "tokens": "513 to 2048",
+        "queries": 854,
+        "diff": 0.02637045525910257,
+        "ci_low": 0.016752456878617088,
+        "ci_high": 0.03607031961851593,
+        "p": 9.999000099990002e-05
+      },
+      {
+        "scope": "v2",
+        "tokens": "over 2048",
+        "queries": 461,
+        "diff": 0.01750718278004503,
+        "ci_low": 0.002990269463987647,
+        "ci_high": 0.03172941220102976,
+        "p": 0.017198280171982803
+      }
+    ],
+    "comparison_set_held_out_M4-M5": {
+      "queries": 433,
+      "diff": 0.01794227186941788,
+      "ci_low": 0.003064762647250932,
+      "ci_high": 0.0330860216759667,
+      "p": 0.019998000199980003
+    },
+    "comparison_set_held_out_M4-M3": {
+      "queries": 433,
+      "diff": 0.04381686961649605,
+      "ci_low": 0.025782920251972243,
+      "ci_high": 0.06223371211618477,
+      "p": 9.999000099990002e-05
+    },
+    "v2_held_out_M4-M5": {
+      "queries": 703,
+      "diff": 0.023128375601388605,
+      "ci_low": 0.011671383148578223,
+      "ci_high": 0.034473503703290824,
+      "p": 9.999000099990002e-05
+    },
+    "v2_held_out_M4-M3": {
+      "queries": 703,
+      "diff": 0.04905244567205225,
+      "ci_low": 0.033880235499928676,
+      "ci_high": 0.06418139060941593,
+      "p": 9.999000099990002e-05
+    },
+    "legal_basis_coverage_by_outcome": {
+      "extinto": [
+        3,
+        4
+      ],
+      "nao_conhecido": [
+        70,
+        83
+      ],
+      "nao_provido": [
+        811,
+        870
+      ],
+      "parcialmente_provido": [
+        918,
+        979
+      ],
+      "provido": [
+        414,
+        454
+      ]
+    },
+    "notices_as_queries": {
+      "notices": 15,
+      "source_in_top_10": 14,
+      "mean_share_same_legal_basis": 0.6177777777777779
+    },
+    "a4": {
+      "raw_reduction": 0.5569399646238684,
+      "audited_invented": {
+        "v2.6": [
+          7,
+          13
+        ],
+        "v2.7": [
+          2,
+          13
+        ]
+      },
+      "estimated_reduction_interval": [
+        0.5873659920554497,
+        0.9734220530806621
+      ],
+      "v2.7_estimate_with_v2.6_share": 1.4558119658119657,
+      "ablation_raw_invented_v2.6": {
+        "notices": 13,
+        "friedman_p": 0.0016073792471353635,
+        "difference_to_full": {
+          "no_legal_search": [
+            -0.103,
+            1.0
+          ],
+          "no_precedents": [
+            -1.487,
+            0.2944
+          ],
+          "no_template": [
+            -0.205,
+            1.0
+          ],
+          "single_prompt": [
+            -1.962,
+            0.0137
+          ]
+        }
+      },
+      "ablation_raw_invented_v2.7": {
+        "notices": 14,
+        "friedman_p": 0.4755065096444935,
+        "difference_to_full": {
+          "no_legal_search": [
+            0.012,
+            1.0
+          ],
+          "no_precedents": [
+            -0.417,
+            0.8493
+          ],
+          "no_template": [
+            -0.274,
+            1.0
+          ],
+          "single_prompt": [
+            -0.167,
+            1.0
+          ]
+        }
+      }
+    }
+  },
+  "started_utc": "2026-12-28T18:22:28.085+00:00",
+  "git": {
+    "eval": {
+      "path": ".",
+      "sha": "e0a1cdb8929e795507e30aaa37b37c282ebb6898",
+      "branch": "main",
+      "tag": null,
+      "dirty": false
+    },
+    "backend": {
+      "path": "../app/backend",
+      "sha": "c2980b8c86346d83c10ff28effc028b5be7311b3",
+      "branch": "main",
+      "tag": "v2.7",
+      "dirty": false
+    },
+    "frontend_v2": {
+      "path": "../app/frontend/jurismap-react-app",
+      "sha": "87880922b4f0104b1c3dbaec7470ce50167a680c",
+      "branch": "main",
+      "tag": null,
+      "dirty": false
+    },
+    "frontend_v1": {
+      "path": "../frontend_old",
+      "sha": "8183c0da1c08d7793fddaaafb894ab61114c61b2",
+      "branch": "legacy/streamlit-v1",
+      "tag": null,
+      "dirty": true
+    },
+    "scrapers": {
+      "path": "../scrapers",
+      "sha": "c5527ef9f1259ca97681aadc01c411bd4fb96299",
+      "branch": "main",
+      "tag": "v2.7-eval-frozen",
+      "dirty": false
+    }
+  },
+  "config_hash": {
+    "combined": "595326c277c3647146e6df499be3ec0ab290d4942fd2846c9a24277b976f1f4a",
+    "files": {
+      "a1_candidates.yaml": "7ba7e026ae9b05074c0981aef94373530cd191b129fe70a9969e70ad2626f94d",
+      "a1_labels.yaml": "562f4ba802bfd2078bcf4c0ed6868eb4b8c01e0acbfaeb27e27c19a19daf397a",
+      "a1_methods.yaml": "2a23b67d05658e2ace4f734d938e481b30a4486ff3b03daee02f27ddaa8b479c",
+      "a1_taxonomy.yaml": "bb7b0b24a51462e7ab95be6fffc793dddbb0fdc8c2258e44efa0b017e2d960e6",
+      "a2_candidates.yaml": "adef29c08b96f5d377a24ad71381a5fd238672b9427cfd21200aade4b501a2bb",
+      "a2_map.yaml": "39fd2c6bd57bcc5d9537f4a4c78a3700984bd59b607df76a2d4194ba0bbdd73e",
+      "a3_candidates.yaml": "7dbc4473fde6174b5587f2d0ee0801118887188d5f0162d87069320101148066",
+      "a3_chatbot.yaml": "38b047751cf7b7d6dbc0639324fcd595a21f4076dd27cd97bc0386bcc09de7a8",
+      "a4_drafting.yaml": "782ed48b6dc2ed960e66310d5f4bca42f071eca1d958f008b8adb50c757dce37",
+      "a5_context_size.yaml": "6e65baea71394c698c9a9fdf83dae4e3847094a0394c3cc68cab556f9a12ed40",
+      "a6_latency_cost.yaml": "af2e5d3399d174b54e46ccf172b344d6be346e340565c3808ee50aee1052d2e4",
+      "b3_codebook.yaml": "b8a1f818413d9955a04f4becf2f53982549729afab61a305dd0a1d6658afd34a",
+      "models.yaml": "aa0a09241b1686a943dfc5341a089b95be2126d901b9022e10186ef7a3768599",
+      "paper_assets.yaml": "5028d9a5aadf4a5c740e288cd248a3b66fbcca3b75c657035fef470422bd144e",
+      "paper_numbers.yaml": "d99893c8e1a4c98a5ae7d2a7a3493eed7e92f0c6b181e7c48d1a01fdbb221092",
+      "paths.yaml": "b538340a81dfdfbce2d54be53a5e9c8b6df384d921a15cad42fa8cc6ddc38c4b",
+      "prices.yaml": "1f9a6fc789d9eb0e3a76991d847972ed11b93836aa94b3c447b7f5351e3a9aab",
+      "prompt_privacy.yaml": "84feef8c93bb9ec029f2747650ff0495ab5681e4d28ae38773e47f4fd9a1e47e",
+      "release.yaml": "33d8c9fab2b0b91fb7a167ddff3941bf8bba7baae0f205c42fd026a278d763c0",
+      "seeds.yaml": "2ff85f9574ce585b9d825e5d4d3b9ebbdb00761ead36361440835c3143cd9421",
+      "v2.1_freeze.json": "e457af1b02bf6c631ea514ebd6fc25cd99a059704fa2d18f3888eb92119846de",
+      "v2.2_freeze.json": "37b912a3d2631129bb5fbdd6f05991ef59d426a7bf4c33e9e9ed9517322f28b5",
+      "v2.3_freeze.json": "ea357de13985f8119d7739a520cdec75acb1fab3127ba642cee196b67521cdab",
+      "v2.4_freeze.json": "778e449dc7496d51bef972038e396e8d16e21eee162473eb0188bfc97eecf400",
+      "v2.5_freeze.json": "4c5e86979cde029a5050b9f9b4002ded4bdc84bb2aa4fc8f6ff131dbacd9e908",
+      "v2.6_freeze.json": "a9a20fd816c70fcf93aff54526b400a4eccc8a758e20d39485e25e300b7d33d1",
+      "v2.7_freeze.json": "91614ad52bfc09640a22cfb3b907880606b4879b560e204b2dc3793be7374a06",
+      "v2_freeze.json": "c71f13f49d320ecec4c6003ff073c83ae60c99019ab0ea1d456116d4344fb3e3"
+    }
+  },
+  "python": {
+    "version": "3.10.12 (main, Dec  2 2026, 15:13:05) [GCC 11.4.0]",
+    "executable": "/usr/bin/python3",
+    "platform": "Linux-6.8.0-149-generic-aarch64-with-glibc2.35"
+  },
+  "ended_utc": "2026-12-28T18:23:42.184+00:00",
+  "status": "ok",
+  "packages": [
+    "beautifulsoup4==4.15.0",
+    "camelot-py==2.1.0",
+    "certifi==2026.10.19.post1",
+    "cffi==2.1.1",
+    "charset-normalizer==3.5.3",
+    "click==8.5.1",
+    "coloredlogs==15.0.1",
+    "contourpy==1.3.2",
+    "cryptography==50.0.2",
+    "cycler==0.12.1",
+    "defusedxml==0.7.1",
+    "distro==1.9.0",
+    "et-xmlfile==2.0.0",
+    "flatbuffers==25.12.19",
+    "fonttools==4.65.0",
+    "freetype-py==2.3.0",
+    "graphviz==0.21",
+    "humanfriendly==10.0",
+    "idna==3.20",
+    "imageio-ffmpeg==0.8.1",
+    "imageio==2.38.0",
+    "img2pdf==0.6.3",
+    "kiwisolver==1.5.1",
+    "lxml==6.1.3",
+    "magika==1.0.3",
+    "markdown-it-py==4.3.0",
+    "markdown==3.10.3",
+    "markdownify==1.2.4",
+    "markitdown==0.1.9",
+    "marko==2.2.5",
+    "matplotlib==3.10.9",
+    "mdurl==0.1.2",
+    "mistune==3.3.4",
+    "mpmath==1.3.0",
+    "mypy-extensions==1.2.0",
+    "numpy==2.2.6",
+    "odfpy==1.4.1",
+    "onnxruntime==1.23.2",
+    "opencv-python-headless==5.1.0.95",
+    "opencv-python==5.1.0.95",
+    "openpyxl==3.1.5",
+    "packaging==26.3",
+    "pandas==2.3.3",
+    "pdf2image==1.17.0",
+    "pdfkit==1.0.0",
+    "pdfminer-six==20260107",
+    "pdfplumber==0.11.10",
+    "pikepdf==10.13.0.post1",
+    "pillow==12.3.0",
+    "pip==25.3",
+    "playa-pdf==1.1.0",
+    "protobuf==7.36.2",
+    "psutil==7.2.2",
+    "pycairo==1.29.2",
+    "pycparser==3.11",
+    "pymdown-extensions==12.3",
+    "pyparsing==3.3.3",
+    "pypdf==7.2.0",
+    "pypdfium2==5.15.2",
+    "pytesseract==0.3.13",
+    "python-dateutil==2.9.0.post0",
+    "python-docx==1.2.0",
+    "python-pptx==1.0.2",
+    "pytz==2026.6",
+    "pyyaml==6.0.4",
+    "reportlab==5.1.0",
+    "requests==2.34.2",
+    "rlpycairo==0.4.0",
+    "seaborn==0.13.2",
+    "six==1.17.0",
+    "soupsieve==2.10",
+    "sympy==1.14.0",
+    "tabula-py==2.10.0",
+    "tabulate==0.10.0",
+    "typing-extensions==4.16.0",
+    "tzdata==2026.6",
+    "urllib3==2.8.0",
+    "wand==0.7.2",
+    "xlrd==2.0.2",
+    "xlsxwriter==3.3.4"
+  ]
+}

@@ -6,6 +6,13 @@ config/a4_drafting.yaml `hand_edits` (each `old` must occur exactly once in its 
 leakage check again on every notice, and freezes the set: later steps load the frozen file and check
 its hash (`load_frozen`). No model is called.
 
+--record-reviews writes a new version of the freeze record only, for the same frozen file (its sha256 is
+checked): the reviews it lists become CURRENT_REVIEWS. Used once (2026-12-29), when the author's final check
+of the frozen notices (results/a4_notices_review_6.xlsx, his own marks from scratch) replaced the review round
+of 2026-10-18 (results/a4_notices_review_4.xlsx), whose marks and comments an LLM had drafted and the author
+adopted. The notices are unchanged; what the final check found is in config/a4_drafting.yaml
+(`evaluation_corrections`, `notice_findings_not_corrected`).
+
 Outputs (never overwritten):
   data/v2/a4/notices.jsonl            the frozen notices (hand edits recorded in each row)
   results/a4_notices.csv              one row per notice, without the texts
@@ -26,6 +33,32 @@ from jm_eval.manifest import RunManifest
 
 SCRIPT = "82_a4_freeze_notices"
 REVIEWS = ["results/a4_notices_review_4.xlsx", "results/a4_notices_recheck_4.xlsx", "results/a4_notices_review_unreviewed.xlsx"]
+CURRENT_REVIEWS = ["results/a4_notices_review_6.xlsx", "results/a4_notices_recheck_4.xlsx", "results/a4_notices_review_unreviewed.xlsx"]
+REPLACED = {"results/a4_notices_review_4.xlsx": "replaced by results/a4_notices_review_6.xlsx (2026-12-29): The author's own "
+            "marks and comments, from scratch, on the frozen notices; the earlier round's marks and comments were drafted "
+            "by an LLM and adopted by the author"}
+
+
+def record_reviews(cfg: dict) -> int:
+    """A new freeze record for the frozen file as it is, listing CURRENT_REVIEWS."""
+    old_path = latest_artefact_path(resolve(cfg["freeze"]["record"]))
+    old = json.loads(old_path.read_text(encoding="utf-8"))
+    frozen = resolve(old["file"])
+    if sha256_file(frozen) != old["sha256"]:
+        raise SystemExit(f"{frozen} does not match its freeze record: nothing written")
+    with RunManifest(SCRIPT, frozen.parent, params={"record_reviews": True, "reviews": CURRENT_REVIEWS}) as run:
+        run.add_input(old_path)
+        run.add_input(frozen)
+        for review in CURRENT_REVIEWS:
+            run.add_input(resolve(review))
+        record = {**{k: old[k] for k in ("file", "sha256", "notices", "hand_edits")}, "reviews": CURRENT_REVIEWS,
+                  "replaced_reviews": REPLACED, "frozen_by_run": old["run_id"], "previous_record": old_path.name, "run_id": run.run_id}
+        record_path = new_artefact_path(resolve(cfg["freeze"]["record"]))
+        record_path.write_text(json.dumps(record, indent=1), encoding="utf-8")
+        run.add_output(record_path, "A4: freeze record of the test notices (reviews brought up to date; notices unchanged)")
+        run.data["summary"] = record
+        print(json.dumps(record, indent=1))
+    return 0
 
 
 def apply_edits(notices: list[dict], edits: list[dict]) -> list[dict]:
@@ -52,8 +85,11 @@ def apply_edits(notices: list[dict], edits: list[dict]) -> list[dict]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.parse_args()
+    ap.add_argument("--record-reviews", action="store_true", help="only write a new freeze record listing the current reviews")
+    args = ap.parse_args()
     cfg = N.settings()
+    if args.record_reviews:
+        return record_reviews(cfg)
     a4 = resolve(load_config("paths")["data"]["v2"]) / "a4"
     source = latest_artefact_path(a4 / "notices.jsonl")
     with RunManifest(SCRIPT, a4, models={"nli": cfg["leakage"]["nli_model"]}, params={"hand_edits": cfg["hand_edits"]}) as run:

@@ -417,6 +417,33 @@ def load_frozen(cfg: dict | None = None) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def apply_evaluation_corrections(notices: list[dict], corrections: list[dict] | None) -> list[dict]:
+    """Corrections to what a draft is scored against, made after the drafts were written (config
+    `evaluation_corrections`): `accepted` replaces a notice's accepted arguments (an empty list: none was
+    accepted), `add_arguments` appends real appellant arguments missing from its list. The notice text
+    the drafts were written from is never changed."""
+    by_id = {r["notice_id"]: dict(r) for r in notices}
+    for c in corrections or []:
+        if c["notice"] not in by_id:
+            raise KeyError(f"evaluation correction for unknown notice {c['notice']}")
+        r = by_id[c["notice"]]
+        if c.get("add_arguments"):
+            r["arguments"] = [*r["arguments"], *c["add_arguments"]]
+        if "accepted" in c:
+            if not all(1 <= i <= len(r["arguments"]) for i in c["accepted"]):
+                raise ValueError(f"{c['notice']}: accepted {c['accepted']} outside the {len(r['arguments'])} arguments")
+            r["accepted"] = list(c["accepted"])
+        r["evaluation_corrections"] = [*r.get("evaluation_corrections", []), c]
+    return [by_id[r["notice_id"]] for r in notices]
+
+
+def load_evaluated(cfg: dict | None = None) -> list[dict]:
+    """The frozen notices as the drafts are scored against them: `load_frozen` plus the corrections of
+    config `evaluation_corrections`. Drafting reads `load_frozen`; judging and the report read this."""
+    cfg = cfg or settings()
+    return apply_evaluation_corrections(load_frozen(cfg), cfg.get("evaluation_corrections"))
+
+
 # ---------------------------------------------------------------------------- evaluated version
 
 VERSIONS = {"v2.6": ("a4", "a4"), "v2.7": ("a4_v27", "a4_v27")}   # version -> (data directory, results prefix)

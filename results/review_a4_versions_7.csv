@@ -1,0 +1,15 @@
+metric,label,notices,drafts_a,drafts_b,mean_a,mean_b,difference,notices_higher_in_b,notices_lower_in_b,pooled_mean_a,pooled_mean_b,wilcoxon_statistic,wilcoxon_p,p_holm
+estimated_invented,Invented case facts per draft (estimated; each version corrected by its own audit),15,212,213,3.33489,0.415946,-2.91894,0,15,3.30237,0.413146,0,6.10352e-05,0.000793457
+judge_a_fidelity_to_facts,"Fidelity to facts, GPT-5.4 (1-5)",15,212,213,1.74889,2.45841,0.709524,15,0,1.73585,2.4507,0,0.000650024,0.00776099
+judge_gemini_fidelity_to_facts,"Fidelity to facts, Gemini 3.8 Flash (1-5; same family as the system)",15,212,213,2.99889,4.54603,1.54714,15,0,2.95283,4.53991,0,0.000651666,0.00776099
+judge_a_legal_accuracy,"Legal accuracy, GPT-5.4 (1-5)",15,212,213,2.43556,2.55698,0.121429,11,3,2.4434,2.55869,11.5,0.00992921,0.0595753
+judge_a_use_of_precedents,"Use of precedents, GPT-5.4 (1-5)",15,212,213,2.14444,2.05317,-0.0912698,3,12,2.15566,2.07512,20.5,0.0244611,0.122306
+judge_a_structure,"Structure, GPT-5.4 (1-5)",15,212,213,4.92222,4.78302,-0.139206,2,13,4.91981,4.78873,4,0.00143107,0.0128797
+judge_a_persuasiveness,"Persuasiveness, GPT-5.4 (1-5)",15,212,213,2.32444,2.34175,0.0173016,6,6,2.32075,2.34742,38.5,0.968591,1
+recall,"Argument recall (majority of GPT-5.4, Mistral Medium 3 and the NLI model)",15,212,213,0.513606,0.465756,-0.0478499,3,9,0.518667,0.47469,11,0.0280561,0.122306
+accepted_raised,Accepted argument raised (granted notices only),7,92,93,0.688095,0.75068,0.062585,2,2,0.695652,0.758065,4.5,1,1
+template_coverage,Template coverage (share of the template's sections),15,212,213,0.8675,0.877381,0.00988095,9,6,0.867335,0.879108,50,0.569594,1
+cost_usd,Cost per draft (USD),15,212,213,0.182769,0.191065,0.00829589,14,1,0.179023,0.189095,15,0.00836182,0.0585327
+judge_b_fidelity_to_facts,"Fidelity to facts, Mistral Medium 3 (1-5)",15,212,213,4.81667,4.62302,-0.193651,1,13,4.81604,4.61502,5,0.00283741,0.0226992
+judge_b_legal_accuracy,"Legal accuracy, Mistral Medium 3 (1-5)",15,212,213,4.87889,4.58524,-0.293651,0,15,4.87736,4.58216,0,0.000646749,0.00776099
+raw_invented,Passages classified as invented per draft,15,212,213,6.10222,2.70365,-3.39857,0,15,6.04245,2.68545,0,6.10352e-05,

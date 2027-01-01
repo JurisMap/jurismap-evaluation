@@ -1,0 +1,9 @@
+label,same_label,pairs,useful,useful_or_partly
+R-base,False,119,0.445378,0.806723
+R-base,True,21,1,1
+R-base-relaxed,False,109,0.422018,0.788991
+R-base-relaxed,True,31,0.903226,1
+R-prov,False,116,0.456897,0.810345
+R-prov,True,24,0.875,0.958333
+R-cat,False,53,0.188679,0.660377
+R-cat,True,87,0.735632,0.942529

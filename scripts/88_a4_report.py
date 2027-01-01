@@ -10,6 +10,8 @@ server records. Choices (DECISIONS 2026-10-18, config/a4_drafting.yaml `analysis
 - the draft that cites its own source decision is a failure mode, out of recall and the rubric (a
   sensitivity check keeps it); a lost draft is the worst outcome (rubric 1, recall 0) in the main
   analysis, and the sensitivity analysis drops the notices with an incomplete set;
+- accepted arguments and argument lists are the frozen notices' with config `evaluation_corrections`
+  (the author's re-check of 2026-12-29: N01 and N14 have no accepted argument);
 - the unit of the tests is the notice (the mean over its three runs): Friedman across the five modes,
   then Wilcoxon signed-rank tests of full against each ablation with Holm correction.
 
@@ -60,7 +62,7 @@ def merged_judgments(a4) -> dict:
 
 
 def draft_rows(cfg, a4, results) -> pd.DataFrame:
-    frozen = {r["notice_id"]: r for r in N.load_frozen(cfg)}
+    frozen = {r["notice_id"]: r for r in N.load_evaluated(cfg)}     # with config `evaluation_corrections`
     auto = pd.read_csv(latest_artefact_path(N.result_path("a4_drafting.csv")))
     guard = {}
     for d in map(json.loads, (a4 / "drafts.jsonl").read_text(encoding="utf-8").splitlines()):
@@ -87,9 +89,10 @@ def draft_rows(cfg, a4, results) -> pd.DataFrame:
         votes = {j: judged.get((*key, j, "arguments")) for j in ("judge_a", "judge_b")}
         nli = judged.get((*key, "nli", "arguments"))
         n_args = len(notice["arguments"])
-        labels_a = votes["judge_a"]["labels"] if votes["judge_a"] else None
-        labels_b = votes["judge_b"]["labels"] if votes["judge_b"] else None
-        nli_raised = [v["raised"] for v in nli["votes"]] if nli else None
+        # An answer about another version of the argument list (before an `add_arguments` correction) is not used.
+        labels_a = votes["judge_a"]["labels"] if votes["judge_a"] and len(votes["judge_a"]["labels"]) == n_args else None
+        labels_b = votes["judge_b"]["labels"] if votes["judge_b"] and len(votes["judge_b"]["labels"]) == n_args else None
+        nli_raised = [v["raised"] for v in nli["votes"]] if nli and len(nli["votes"]) == n_args else None
         if labels_a is not None and labels_b is not None and nli_raised is not None:
             raised = [(la == "raised") + (lb == "raised") + nr >= 2 for la, lb, nr in zip(labels_a, labels_b, nli_raised)]
             row["recall_basis"] = "majority"

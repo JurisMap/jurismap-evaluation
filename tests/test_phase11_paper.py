@@ -97,40 +97,28 @@ def test_selectors_need_exactly_one_row_unless_aggregated(tmp_path):
 
 
 def test_every_number_of_the_config_resolves():
-    """The real config against the real results (the B2 workbook is git-ignored: its section is skipped if absent)."""
+    """The real config against the real results: every number has a source, and the run lists its differences."""
     from jm_eval.io import load_config
-    S = P.Sources()
-    cfg = load_config("paper_numbers")
-    if not S.paths["b2_workbook"].exists():
-        cfg["sections"] = [s for s in cfg["sections"] if s["id"] != "b2"]
-    text, n = records.build_results(S, cfg, {})
-    assert n > 100 and "**" in text
+    text, audit = records.build_results(P.Sources(), load_config("paper_numbers"), {})
+    assert audit["numbers"] > 200 and audit["no_source"] == [] and "**" in text
 
 
 # ------------------------------------------------------------------------------------------- quotes
 
-def test_prompt_excerpts_skip_english_prompts(tmp_path):
-    md = tmp_path / "p.md"
-    md.write_text("### v1.1 Chat (`x.yaml`)\n- **Excerpt:** «Responda só com os casos.»\n  - EN: \"Answer only from the cases.\"\n"
-                  "### v1.8 OCR (inline, EN; same text in v2)\n- **Excerpt:** «Please extract the text.»\n"
-                  "### v1.4 Search\n- **Excerpt (EN, inline):** «Extract up to 3 queries»\n", encoding="utf-8")
-    S = P.Sources({"sources": {"prompt_specs": str(md)}})
-    q = records.quotes_prompt_specs(S)
-    assert [x["quote_id"] for x in q] == ["PS-v1.1-1"] and q[0]["translation_en"] == "Answer only from the cases."
-    assert q[0]["reviewed"] is False
+def test_box1_quotations_occur_verbatim_in_their_sources():
+    from jm_eval.io import load_config
+    quotes, inputs = records.quotes_paper(load_config("paper_quotes"))
+    assert len(quotes) == 4 and len(inputs) == 4
+    assert all(not q["reviewed"] and q["translation_en"] for q in quotes)     # unreviewed until the author marks them
 
 
-def test_a4_block_and_inline_quotations(tmp_path):
-    md = tmp_path / "a4.md"
-    md.write_text("## 2. Other facts\n\n**N01, full, run 1, v2.6:**\n\n> Texto **em negrito** do rascunho.\n\n*Draft text **in bold**.*\n\n"
-                  'A cause: "divergências de validação" (N14, full, run 2; *validation discrepancies*). Also "outro trecho do texto" (*another passage*).\n',
-                  encoding="utf-8")
-    S = P.Sources({"sources": {"a4_examples": str(md)}})
-    q = records.quotes_a4(S)
-    assert [x["quote_id"] for x in q] == ["A4-2-01", "A4-2-02", "A4-2-03"]
-    assert q[0]["original_pt"] == "Texto **em negrito** do rascunho." and q[0]["translation_en"] == "Draft text **in bold**."
-    assert q[1]["original_pt"] == "divergências de validação" and "N14, full, run 2" in q[1]["location"]
-    assert q[2]["translation_en"] == "another passage"
+def test_a_quotation_that_is_not_verbatim_stops(tmp_path):
+    src = tmp_path / "n.jsonl"
+    src.write_text('{"notice_id": "N1", "notice": "texto original do auto"}\n', encoding="utf-8")
+    cfg = {"quotes": [{"id": "Q", "label": "x", "record_note": "", "original_pt": "texto alterado", "translation_en": "t",
+                       "translation_by": "draft", "source": {"file": str(src), "record": {"notice_id": "N1"}, "field": "notice"}}]}
+    with pytest.raises(ValueError, match="verbatim"):
+        records.quotes_paper(cfg)
 
 
 def test_review_marks_apply_only_to_an_unchanged_original(tmp_path):
@@ -146,12 +134,13 @@ def test_review_marks_apply_only_to_an_unchanged_original(tmp_path):
 
 # ------------------------------------------------------------------------------------------- assets
 
-@pytest.mark.parametrize("name", sorted(n for n in assets.TABLES if not n.startswith("tab_b2")))
+@pytest.mark.parametrize("name", sorted(assets.TABLES))
 def test_every_table_builds_from_results(name):
     S = P.Sources()
     table = assets.TABLES[name][0](S, name)
     assert len(table) > 0 and not table.columns.duplicated().any()
-    assert S.used[name]                                         # every table names its sources
+    if name not in ("Table_1",):                                # Table 1 is text
+        assert S.used[name]                                     # every other table names its sources
 
 
 @pytest.mark.parametrize("name", sorted(assets.FIGURES))
@@ -160,19 +149,3 @@ def test_every_figure_draws(name):
     fig = assets.FIGURES[name][0](P.Sources(), name)
     assert fig.axes
     plt.close(fig)
-
-
-def test_an_absent_optional_source_skips_what_reads_it(tmp_path):
-    """The public release has no B2 workbook: its table and RESULTS.md section are skipped, not fatal."""
-    from jm_eval.io import load_config
-    cfg = load_config("paper_assets")
-    cfg["sources"]["b2_workbook"] = str(tmp_path / "absent.xlsx")
-    S = P.Sources(cfg)
-    assert not any(p.startswith("b2_workbook") for p in S.check())
-    assert "b2_workbook" in S.missing_optional()
-    with pytest.raises(P.MissingOptionalSource):
-        assets.TABLES["tab_b2_constructs"][0](S, "tab_b2_constructs")
-    numbers = load_config("paper_numbers")
-    numbers["sections"] = [s for s in numbers["sections"] if s["id"] in ("b2", "b3")]
-    text, n = records.build_results(S, numbers, {})
-    assert "Not rebuilt in this copy" in text and n > 0           # B3's numbers are still there

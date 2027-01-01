@@ -46,6 +46,7 @@ class Sources:
         self.paths = {name: resolve(p) for name, p in self.cfg["sources"].items()}
         self.optional = self.cfg.get("optional_sources") or {}
         self.allow_stale = allow_stale
+        self.earlier = self.cfg.get("earlier_versions") or {}   # pinned on purpose to an earlier version: {name: why}
         self.used: dict[str, set[str]] = {}
         self._cache: dict[str, Any] = {}
 
@@ -58,7 +59,7 @@ class Sources:
                     problems.append(f"{name}: {rel(p)} does not exist")
                 continue
             newest = latest_artefact_path(family_base(p))
-            if newest != p:
+            if newest != p and name not in self.earlier:
                 problems.append(f"{name}: {rel(p)} is pinned but {rel(newest)} is newer")
         return problems
 
@@ -96,6 +97,15 @@ class Sources:
 
     def text(self, name: str, asset: str | None = None) -> str:
         return self.path(name, asset).read_text(encoding="utf-8")
+
+    def yaml(self, name: str, asset: str | None = None) -> Any:
+        import yaml
+
+        p = self.path(name, asset)
+        key = f"yaml:{name}"
+        if key not in self._cache:
+            self._cache[key] = yaml.safe_load(p.read_text(encoding="utf-8"))
+        return self._cache[key]
 
 
 def family_base(p: Path) -> Path:

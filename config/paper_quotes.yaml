@@ -1,0 +1,38 @@
+# The Portuguese quotations of the manuscript (Box 1: a premise borrowed from a precedent, test notice 13), read by
+# scripts/98_results_and_quotes.py into results/QUOTES.md. Each original must occur verbatim in its source record, or the
+# script stops. The English text is the manuscript's translation; it stays "not reviewed" until the author marks it in the
+# newest results/quotes_review.xlsx (`reviewed` = 1, or a corrected translation in `translation_en_reviewed`).
+version: 1
+
+quotes:
+  - id: BOX1-notice
+    label: "Box 1, Notice (test notice 13)"
+    source: {file: data/v2/a4/notices_8.jsonl, record: {notice_id: N13}, field: notice}
+    record_note: "the frozen test notice N13, from which the drafts were written (section Da Decisão da SUSEP)"
+    original_pt: "acrescido de mais R$2.000,00 por causa de antecedentes"
+    translation_en: "plus R$2,000.00 because of past offenses"
+    translation_by: "the manuscript's translation (authors), not reviewed"
+  - id: BOX1-precedent
+    label: "Box 1, Precedent supplied (decision CRSNSP 7278/2021)"
+    source: {file: data/v2/corpus_v2_rebuilt_20261009.parquet, record: {acordao_hash: 2e8c90083ed31283}, field: acordao_voto_relator}
+    record_note: "the rapporteur's vote of ACÓRDÃO CRSNSP 7278/2021 (Processo 15414.625023/2019-55), one of N13's supplied precedents (data/v2/a4/precedents.json)"
+    original_pt: "uma vez que o relatório de antecedentes (fls. 57 pdf) somente foi juntado aos autos após a apresentação da defesa pela seguradora"
+    translation_en: "since the record of past offenses was only added to the file after the insurer had filed its defense"
+    translation_by: "the manuscript's translation (authors), not reviewed; it leaves out the page reference \"(fls. 57 pdf)\""
+  - id: BOX1-draft-without
+    label: "Box 1, Draft without fact controls (full pipeline, run 1; v2.6)"
+    source: {file: data/v2/a4/drafts/N13_full_r1.md}
+    record_note: "draft N13, full pipeline, run 1, without the fact controls (v2.6)"
+    original_pt: "No caso concreto, o relatório de antecedentes não acompanhou a peça inicial acusatória, tendo sido acostado ao caderno processual em momento posterior"
+    translation_en: "In this case, the record of past offenses did not accompany the initial charge; it was added to the file at a later time."
+    translation_by: "the manuscript's translation (authors), not reviewed"
+  - id: BOX1-draft-with
+    label: "Box 1, Draft with fact controls (full pipeline, run 1; v2.7)"
+    source: {file: data/v2/a4_v27/drafts/N13_full_r1.md}
+    record_note: "draft N13, full pipeline, run 1, with the fact controls (v2.7)"
+    original_pt: "Caso se confirme que o relatório de antecedentes da Seguradora somente foi acostado aos autos em momento posterior à apresentação da defesa administrativa [VERIFICAR: data de juntada do relatório de antecedentes nos autos], resta evidenciado vício formal na dosimetria"
+    translation_en: "If it is confirmed that the insurer's record of past offenses was added to the file only after the defense was filed [TO VERIFY: date on which the record was added to the file], there is a formal defect in the setting of the fine."
+    translation_by: "the manuscript's translation (authors), not reviewed"
+
+# Box 1's last line ("Real appeal. The insurer argued only that the form had been sent on time.") summarises N13's
+# argument list (data/v2/a4/notices_8.jsonl, `arguments`); it is a paraphrase, not a quotation.

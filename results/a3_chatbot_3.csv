@@ -1,0 +1,199 @@
+section,group,metric,rater,n,value,ci_low,ci_high,note
+templated,all,accuracy,code,24,1.0,0.862,1.0,24 of 24 correct
+templated,all,mean_score,code,24,1.0,,,share of the gold items stated
+templated,all,ambiguous_answers,code,24,0.0,,,gold value stated next to another value; scored 0
+templated,appellant,accuracy,code,3,1.0,,,3 of 3 correct
+templated,count,accuracy,code,3,1.0,,,3 of 3 correct
+templated,lawyer,accuracy,code,3,1.0,,,3 of 3 correct
+templated,legal_basis,accuracy,code,3,1.0,,,3 of 3 correct
+templated,outcome,accuracy,code,3,1.0,,,3 of 3 correct
+templated,penalty,accuracy,code,3,1.0,,,3 of 3 correct
+templated,rapporteur,accuracy,code,3,1.0,,,3 of 3 correct
+templated,session_date,accuracy,code,3,1.0,,,3 of 3 correct
+unanswerable,all,abstention_rate,code,6,1.0,0.6097,1.0,6 of 6 abstained; 6 classified by the patterns
+unanswerable,appellant_cnpj,abstention_rate,code,2,1.0,,,
+unanswerable,outside_process,abstention_rate,code,4,1.0,,,
+citations,all,answers_citing_a_process_number,code,66,1.0,,,
+citations,all,process_numbers_cited,code,66,450.0,,,
+citations,all,process_numbers_supplied,code,450,446.0,,,
+citations,all,process_numbers_in_question,code,450,4.0,,,
+citations,all,process_numbers_in_context,code,450,0.0,,,
+citations,all,process_numbers_unknown,code,450,0.0,,,
+citations,all,answers_citing_only_supplied_decisions,code,66,1.0,0.945,1.0,numbers named in the question count as supplied
+citations,all,answers_with_an_unknown_process_number,code,66,0.0,0.0,0.055,a number found neither in the set nor in its texts
+miss_control,all,claims_not_found_by_a_judge,judge_a or judge_b,1405,428.0,,,
+miss_control,all,miss_rate,judge_a (full text),86,0.5116,0.4078,0.6145,44 of 86 re-judged claims are supported by the full decision; 9 contradicted
+faithfulness,all,faithfulness,nli,1405,0.5338,0.4368,0.6364,
+faithfulness,all,contradiction_rate,nli,1405,0.348,0.2439,0.4581,
+faithfulness,all,not_found_rate,nli,1405,0.1181,,,
+faithfulness,all,hallucination_rate,nli,36,1.0,1.0,1.0,answers with a contradicted or not-found claim.
+faithfulness,all,answers_with_a_contradicted_claim,nli,36,1.0,,,
+faithfulness,all,faithfulness_corrected,nli,1405,0.5909,,,after the retrieval-miss control.
+faithfulness,all,contradiction_rate_corrected,nli,1405,0.3502,,,after the retrieval-miss control.
+faithfulness,all,hallucination_rate_corrected,nli,1405,1.0,,,after the retrieval-miss control.
+faithfulness,S1,faithfulness,nli,290,0.3379,,,
+faithfulness,S1,faithfulness_corrected,nli,290,0.3697,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S1,contradiction_rate,nli,290,0.5966,,,
+faithfulness,S2,faithfulness,nli,224,0.5312,,,
+faithfulness,S2,faithfulness_corrected,nli,224,0.6385,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S2,contradiction_rate,nli,224,0.25,,,
+faithfulness,S3,faithfulness,nli,285,0.7333,,,
+faithfulness,S3,faithfulness_corrected,nli,285,0.7638,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S3,contradiction_rate,nli,285,0.207,,,
+faithfulness,S4,faithfulness,nli,237,0.6667,,,
+faithfulness,S4,faithfulness_corrected,nli,237,0.7205,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S4,contradiction_rate,nli,237,0.2278,,,
+faithfulness,S5,faithfulness,nli,200,0.48,,,
+faithfulness,S5,faithfulness_corrected,nli,200,0.4953,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S5,contradiction_rate,nli,200,0.49,,,
+faithfulness,S6,faithfulness,nli,169,0.4142,,,
+faithfulness,S6,faithfulness_corrected,nli,169,0.5474,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S6,contradiction_rate,nli,169,0.2899,,,
+faithfulness,all,faithfulness,judge_a,1405,0.6662,0.5593,0.7441,
+faithfulness,all,contradiction_rate,judge_a,1405,0.0641,0.027,0.1158,
+faithfulness,all,not_found_rate,judge_a,1405,0.2698,,,
+faithfulness,all,hallucination_rate,judge_a,36,1.0,1.0,1.0,answers with a contradicted or not-found claim.
+faithfulness,all,answers_with_a_contradicted_claim,judge_a,36,0.6111,,,
+faithfulness,all,faithfulness_corrected,judge_a,1405,0.8057,,,after the retrieval-miss control.
+faithfulness,all,contradiction_rate_corrected,judge_a,1405,0.0669,,,after the retrieval-miss control.
+faithfulness,all,hallucination_rate_corrected,judge_a,1405,0.9837,,,after the retrieval-miss control.
+faithfulness,S1,faithfulness,judge_a,290,0.7483,,,
+faithfulness,S1,faithfulness_corrected,judge_a,290,0.8694,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S1,contradiction_rate,judge_a,290,0.0172,,,
+faithfulness,S2,faithfulness,judge_a,224,0.6518,,,
+faithfulness,S2,faithfulness_corrected,judge_a,224,0.8225,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S2,contradiction_rate,judge_a,224,0.0223,,,
+faithfulness,S3,faithfulness,judge_a,285,0.6982,,,
+faithfulness,S3,faithfulness_corrected,judge_a,285,0.8338,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S3,contradiction_rate,judge_a,285,0.0632,,,
+faithfulness,S4,faithfulness,judge_a,237,0.6245,,,
+faithfulness,S4,faithfulness_corrected,judge_a,237,0.7513,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S4,contradiction_rate,judge_a,237,0.1266,,,
+faithfulness,S5,faithfulness,judge_a,200,0.83,,,
+faithfulness,S5,faithfulness_corrected,judge_a,200,0.9164,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S5,contradiction_rate,judge_a,200,0.015,,,
+faithfulness,S6,faithfulness,judge_a,169,0.355,,,
+faithfulness,S6,faithfulness_corrected,judge_a,169,0.5723,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S6,contradiction_rate,judge_a,169,0.1716,,,
+faithfulness,all,faithfulness,judge_b,1405,0.8399,0.7988,0.8711,
+faithfulness,all,contradiction_rate,judge_b,1405,0.0135,0.0073,0.0225,
+faithfulness,all,not_found_rate,judge_b,1405,0.1466,,,
+faithfulness,all,hallucination_rate,judge_b,36,1.0,1.0,1.0,answers with a contradicted or not-found claim.
+faithfulness,all,answers_with_a_contradicted_claim,judge_b,36,0.3889,,,
+faithfulness,all,faithfulness_corrected,judge_b,1405,0.9152,,,after the retrieval-miss control.
+faithfulness,all,contradiction_rate_corrected,judge_b,1405,0.0199,,,after the retrieval-miss control.
+faithfulness,all,hallucination_rate_corrected,judge_b,1405,0.8724,,,after the retrieval-miss control.
+faithfulness,S1,faithfulness,judge_b,290,0.8448,,,
+faithfulness,S1,faithfulness_corrected,judge_b,290,0.9168,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S1,contradiction_rate,judge_b,290,0.0103,,,
+faithfulness,S2,faithfulness,judge_b,224,0.8304,,,
+faithfulness,S2,faithfulness_corrected,judge_b,224,0.9167,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S2,contradiction_rate,judge_b,224,0.0134,,,
+faithfulness,S3,faithfulness,judge_b,285,0.8702,,,
+faithfulness,S3,faithfulness_corrected,judge_b,285,0.9433,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S3,contradiction_rate,judge_b,285,0.0035,,,
+faithfulness,S4,faithfulness,judge_b,237,0.8481,,,
+faithfulness,S4,faithfulness_corrected,judge_b,237,0.9126,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S4,contradiction_rate,judge_b,237,0.0211,,,
+faithfulness,S5,faithfulness,judge_b,200,0.91,,,
+faithfulness,S5,faithfulness_corrected,judge_b,200,0.9607,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S5,contradiction_rate,judge_b,200,0.005,,,
+faithfulness,S6,faithfulness,judge_b,169,0.6982,,,
+faithfulness,S6,faithfulness_corrected,judge_b,169,0.8129,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S6,contradiction_rate,judge_b,169,0.0355,,,
+faithfulness,all,faithfulness,majority,1310,0.8046,0.7331,0.8545,
+faithfulness,all,contradiction_rate,majority,1310,0.0359,0.0189,0.0605,
+faithfulness,all,not_found_rate,majority,1310,0.1595,,,
+faithfulness,all,hallucination_rate,majority,36,1.0,1.0,1.0,answers with a contradicted or not-found claim.
+faithfulness,all,answers_with_a_contradicted_claim,majority,36,0.6389,,,
+faithfulness,all,faithfulness_corrected,majority,1310,0.8854,,,after the retrieval-miss control.
+faithfulness,all,contradiction_rate_corrected,majority,1310,0.0405,,,after the retrieval-miss control.
+faithfulness,all,hallucination_rate_corrected,majority,1310,0.9026,,,after the retrieval-miss control.
+faithfulness,S1,faithfulness,majority,260,0.8269,,,
+faithfulness,S1,faithfulness_corrected,majority,260,0.9053,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S1,contradiction_rate,majority,260,0.0231,,,
+faithfulness,S2,faithfulness,majority,211,0.7678,,,
+faithfulness,S2,faithfulness_corrected,majority,211,0.874,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S2,contradiction_rate,majority,211,0.0237,,,
+faithfulness,S3,faithfulness,majority,273,0.8645,,,
+faithfulness,S3,faithfulness_corrected,majority,273,0.9334,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S3,contradiction_rate,majority,273,0.0147,,,
+faithfulness,S4,faithfulness,majority,225,0.8044,,,
+faithfulness,S4,faithfulness_corrected,majority,225,0.8745,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S4,contradiction_rate,majority,225,0.0578,,,
+faithfulness,S5,faithfulness,majority,188,0.9202,,,
+faithfulness,S5,faithfulness_corrected,majority,188,0.9607,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S5,contradiction_rate,majority,188,0.0106,,,
+faithfulness,S6,faithfulness,majority,153,0.5686,,,
+faithfulness,S6,faithfulness_corrected,majority,153,0.7054,,,after the retrieval-miss control (overall miss rate).
+faithfulness,S6,contradiction_rate,majority,153,0.1111,,,
+faithfulness,all,faithfulness,judge_gemini,526,0.6426,0.5669,0.7055,same family as the system: reported separately
+faithfulness,all,contradiction_rate,judge_gemini,526,0.0247,0.01,0.0433,same family as the system: reported separately
+faithfulness,all,not_found_rate,judge_gemini,526,0.3327,,,same family as the system: reported separately
+faithfulness,all,hallucination_rate,judge_gemini,12,1.0,1.0,1.0,answers with a contradicted or not-found claim. same family as the system: reported separately
+faithfulness,all,answers_with_a_contradicted_claim,judge_gemini,12,0.5833,,,same family as the system: reported separately
+faithfulness,all,faithfulness_corrected,judge_gemini,526,0.8132,,,after the retrieval-miss control. same family as the system: reported separately
+faithfulness,all,contradiction_rate_corrected,judge_gemini,526,0.0285,,,after the retrieval-miss control. same family as the system: reported separately
+faithfulness,all,hallucination_rate_corrected,judge_gemini,526,0.9963,,,after the retrieval-miss control. same family as the system: reported separately
+faithfulness,S1,faithfulness,judge_gemini,121,0.6446,,,same family as the system: reported separately
+faithfulness,S1,faithfulness_corrected,judge_gemini,121,0.8178,,,after the retrieval-miss control (overall miss rate). same family as the system: reported separately
+faithfulness,S1,contradiction_rate,judge_gemini,121,0.0083,,,same family as the system: reported separately
+faithfulness,S2,faithfulness,judge_gemini,66,0.5,,,same family as the system: reported separately
+faithfulness,S2,faithfulness_corrected,judge_gemini,66,0.74,,,after the retrieval-miss control (overall miss rate). same family as the system: reported separately
+faithfulness,S2,contradiction_rate,judge_gemini,66,0.0455,,,same family as the system: reported separately
+faithfulness,S3,faithfulness,judge_gemini,104,0.7115,,,same family as the system: reported separately
+faithfulness,S3,faithfulness_corrected,judge_gemini,104,0.8441,,,after the retrieval-miss control (overall miss rate). same family as the system: reported separately
+faithfulness,S3,contradiction_rate,judge_gemini,104,0.0096,,,same family as the system: reported separately
+faithfulness,S4,faithfulness,judge_gemini,101,0.6436,,,same family as the system: reported separately
+faithfulness,S4,faithfulness_corrected,judge_gemini,101,0.8349,,,after the retrieval-miss control (overall miss rate). same family as the system: reported separately
+faithfulness,S4,contradiction_rate,judge_gemini,101,0.0198,,,same family as the system: reported separately
+faithfulness,S5,faithfulness,judge_gemini,67,0.7761,,,same family as the system: reported separately
+faithfulness,S5,faithfulness_corrected,judge_gemini,67,0.8973,,,after the retrieval-miss control (overall miss rate). same family as the system: reported separately
+faithfulness,S5,contradiction_rate,judge_gemini,67,0.0149,,,same family as the system: reported separately
+faithfulness,S6,faithfulness,judge_gemini,67,0.5373,,,same family as the system: reported separately
+faithfulness,S6,faithfulness_corrected,judge_gemini,67,0.7126,,,after the retrieval-miss control (overall miss rate). same family as the system: reported separately
+faithfulness,S6,contradiction_rate,judge_gemini,67,0.0746,,,same family as the system: reported separately
+completeness,all,coverage,judge_a,36,0.7338,0.6753,0.789,"covered = 1, partly = 0.5, missing = 0."
+completeness,all,coverage_strict,judge_a,36,0.5671,,,
+completeness,arguments,coverage,judge_a,9,0.825,,,
+completeness,compare_outcomes,coverage,judge_a,9,0.6754,,,
+completeness,compare_penalties,coverage,judge_a,9,0.7281,,,
+completeness,grounds,coverage,judge_a,9,0.7018,,,
+completeness,all,coverage,judge_b,36,0.645,0.5909,0.7018,"covered = 1, partly = 0.5, missing = 0."
+completeness,all,coverage_strict,judge_b,36,0.3983,,,
+completeness,arguments,coverage,judge_b,9,0.6083,,,
+completeness,compare_outcomes,coverage,judge_b,9,0.5965,,,
+completeness,compare_penalties,coverage,judge_b,9,0.6491,,,
+completeness,grounds,coverage,judge_b,9,0.7281,,,
+completeness,all,coverage,judge_gemini,36,0.7294,0.6645,0.7944,"covered = 1, partly = 0.5, missing = 0. same family as the system: reported separately"
+completeness,all,coverage_strict,judge_gemini,36,0.5758,,,same family as the system: reported separately
+completeness,arguments,coverage,judge_gemini,9,0.8333,,,same family as the system: reported separately
+completeness,compare_outcomes,coverage,judge_gemini,9,0.6754,,,same family as the system: reported separately
+completeness,compare_penalties,coverage,judge_gemini,9,0.6754,,,same family as the system: reported separately
+completeness,grounds,coverage,judge_gemini,9,0.7281,,,same family as the system: reported separately
+variability,runs of a question,faithfulness (majority): mean SD across runs,,12,0.105,,,
+variability,runs of a question,faithfulness (majority): largest range across runs,,12,0.4149,,,
+variability,runs of a question,coverage (mean of the judges): mean SD across runs,,12,0.0721,,,
+variability,runs of a question,coverage (mean of the judges): largest range across runs,,12,0.375,,,
+system,all,latency_s_median,,66,21.123,,,
+system,all,latency_s_p95,,66,33.4162,,,
+system,all,prompt_tokens_median,,66,48711.0,,,
+system,all,output_tokens_median,,66,2394.5,,,thinking included
+system,all,cost_usd_per_answer,,66,0.0541,,,
+system,open,latency_s_median,,36,25.3645,,,
+system,open,latency_s_p95,,36,33.5768,,,
+system,open,prompt_tokens_median,,36,48709.5,,,
+system,open,output_tokens_median,,36,3516.5,,,thinking included
+system,open,cost_usd_per_answer,,36,0.0589,,,
+system,templated,latency_s_median,,24,7.2896,,,
+system,templated,latency_s_p95,,24,23.173,,,
+system,templated,prompt_tokens_median,,24,48717.5,,,
+system,templated,output_tokens_median,,24,561.5,,,thinking included
+system,templated,cost_usd_per_answer,,24,0.0484,,,
+system,unanswerable,latency_s_median,,6,6.9097,,,
+system,unanswerable,latency_s_p95,,6,15.2596,,,
+system,unanswerable,prompt_tokens_median,,6,48719.5,,,
+system,unanswerable,output_tokens_median,,6,548.5,,,thinking included
+system,unanswerable,cost_usd_per_answer,,6,0.048,,,
+system,all,model_calls_served_by_the_primary_key,,132,1.0,,,
+system,all,answers_needing_a_retry,,66,0.0,,,

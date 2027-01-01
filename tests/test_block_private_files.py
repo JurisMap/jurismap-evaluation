@@ -15,6 +15,11 @@ def test_blocks_private_dir_and_susep_names():
     assert hook.main(["README.md", "data/private/x"]) == 1
 
 
+def test_blocks_expert_answer_files():
+    for p in ["Avaliação do JurisMap_5resp_20250920.xlsx", "x/b3_coding_sheet_coder1.xlsx", "b3_disagreements_2.xlsx"]:
+        assert hook.is_blocked(p), p
+
+
 def test_allows_normal_files():
     for p in ["README.md", "results/a1_retrieval_main.csv", "data/MANIFEST.csv",
               "src/jm_eval/io.py", "data_private_notes.md", "metadata.csv"]:

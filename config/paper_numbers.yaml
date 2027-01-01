@@ -1,313 +1,415 @@
-# Phase 11: every number the paper may quote, read from its source file by scripts/98_results_and_quotes.py,
-# which writes results/RESULTS.md. A number is never typed here: each entry names a source of
-# config/paper_assets.yaml `sources` and a selector, and the script reads the value.
+# Every number of the manuscript (text, tables' notes, figure captions and Box 1), read from its source file by
+# scripts/98_results_and_quotes.py, which writes results/RESULTS.md. A number is never typed here: each entry names a
+# source of config/paper_assets.yaml `sources` and a selector, and the script reads the value. `printed` is the number as
+# the manuscript prints it; the script compares it with the value read and lists every difference. The tables' cells are
+# rebuilt and compared by scripts/99_build_paper_assets.py; a table value appears here only where the text quotes it.
 #
 # Selectors
 #   CSV / Excel   where: {column: value, ...} must match exactly one row (a null value matches an empty cell),
-#                 unless agg (sum, mean, count) is given; value: the column, or a list of columns.
-#   JSON          key: a dotted path (list items by index), or a list of paths.
-#   computed      expr: arithmetic over other numbers' raw values, v['<id>'] (used only where no file holds the figure).
-# fmt: a template over the selected values ({0}, {1}, ... in value/key order, or {name} for a column). Specs:
+#                 unless agg (sum, mean, count, min, max) is given; value: the column, or a list of columns.
+#   JSON / YAML   key: a dotted path (list items by index), or a list of paths; "len:<path>" is the length of a list or map.
+#   computed      expr: arithmetic over other numbers' raw values, v['<id>'] (only where no file holds the figure).
+# fmt: a template over the selected values ({0}, {1}, ... in value/key order). Specs:
 #   .3f, +.3f, ,.0f, d   rounded half up on the value as written
 #   %1 / %0              percentage with 1 / 0 decimals
 #   p                    p-value ("< 0.001" below 0.001)
 #   usd / usd2           dollars with 3 / 2 decimals
-version: 1
+#   month                an ISO date as "January 2017"
+# at: where the manuscript prints it (section, paragraph or table).
+version: 2
+
+# The evaluation's internal names and where the paper reports them.
+name_map:
+  - {internal: "A1 (labels, retrieval, usefulness check)", paper: "RQ1: Sections 4.2, 4.3, 5.1, 6.1; Tables 3-6; Figure 3"}
+  - {internal: "A2 (map)", paper: "RQ2: Sections 4.4, 5.2, 6.2; Table 7"}
+  - {internal: "A3 (chat on the test set; judges' validity)", paper: "RQ3: Sections 4.5, 4.6, 5.3, 6.3; Tables 8-10"}
+  - {internal: "A5 (context size)", paper: "RQ3: Sections 4.6, 5.3, 6.3; Table 11; Figure 4"}
+  - {internal: "A4 (drafting ablation, fact controls; v2.6 = without, v2.7 = with)", paper: "RQ4: Sections 4.7, 5.4, 6.4; Tables 12-13; Figure 5; Box 1"}
+  - {internal: "A6 (latency and cost of the deployed system)", paper: "not reported (the costs in Tables 9, 11 and 13 come from A3, A5 and A4)"}
+  - {internal: "B2, B3 (expert study of version 1)", paper: "not reported, and not in the release (no ethics approval or documented consent)"}
+  - {internal: "C1, C2 (agent graph, prompt specifications)", paper: "Section 3.2 and Figure 1 (described, not quoted)"}
+  - {internal: "C3 (release)", paper: "Data and code availability"}
 
 sections:
 
-# ------------------------------------------------------------------------------------------------ versions
-- id: versions
-  title: The two versions and the corpus
+# ------------------------------------------------------------------------------------------------ corpus
+- id: corpus
+  title: "Corpus and assistant (Abstract, Sections 1 and 3)"
   claim: >-
-    Version 1 is the system the experts evaluated in 2025; version 2 is the upgraded system evaluated technically. The
-    paper labels them "v1" and "v2" only (ground rule 9).
+    The corpus is the council's 2,390 public decisions of 90 sessions, January 2017 to June 2026; the assistant's retrieval
+    vector, map and chat are configured as Section 3.2 states.
   caveats:
-    - Data corrections (report and vote re-extraction, prompt rendering) are applied to both and are not version differences.
+    - The frozen snapshot held 2,391 decisions; the evaluated corpus is the 2,390 of the October 2026 rebuild.
   numbers:
-    - {id: corpus.v1, text: "Version 1 corpus", source: reproducibility, where: {section: Corpus, setting: Decisions}, value: v1, fmt: "{0}"}
-    - {id: corpus.v2, text: "Version 2 corpus", source: reproducibility, where: {section: Corpus, setting: Decisions}, value: v2, fmt: "{0}"}
-    - {id: corpus.v1.sessions, text: "Version 1 sessions and period", source: reproducibility, where: {section: Corpus, setting: Sessions and period}, value: v1, fmt: "{0}"}
-    - {id: corpus.v2.sessions, text: "Version 2 sessions and period", source: reproducibility, where: {section: Corpus, setting: Sessions and period}, value: v2, fmt: "{0}"}
-    - {id: corpus.shared, text: "Decisions in both versions (comparison set), matched by URL and process number", source: v1_v2_match, key: matched, fmt: "{0:,.0f}"}
+    - {id: corpus.decisions, at: "Abstract; 1; 3.1; 8", text: "Decisions in the corpus", printed: "2,390", source: review_summary, key: corpus.decisions, fmt: "{0:,.0f}"}
+    - {id: corpus.sessions, at: "3.1", text: "Judgment sessions", printed: "90", source: review_summary, key: corpus.sessions, fmt: "{0}"}
+    - {id: corpus.period, at: "1; 3.1", text: "First and last session", printed: "January 2017 to June 2026", source: review_summary, key: [corpus.first_session, corpus.last_session], fmt: "{0:month} to {1:month}"}
+    - {id: corpus.tokens.median, at: "3.1", text: "Report length, median tokens (embedding model's tokenizer)", printed: "1,555", source: a1_input_length, where: {scope: v2, method: M5}, value: tokens_median, fmt: "{0:,.0f}"}
+    - {id: corpus.tokens.p90, at: "3.1", text: "Report length, 90th percentile (tokens)", printed: "5,077", source: a1_input_length, where: {scope: v2, method: M5}, value: tokens_p90, fmt: "{0:,.0f}"}
+    - {id: corpus.truncated, at: "3.1", text: "Reports over the input limit, all decisions", printed: "37.4%", source: a1_input_length, where: {scope: v2, method: M5}, value: share_truncated, fmt: "{0:%1}"}
+    - {id: corpus.limit, at: "3.1; 4.3", text: "Input limit of the Vertex embedding models (tokens)", printed: "2,048", source: cfg_a1_methods, key: embedding_input_limit_tokens, fmt: "{0:,.0f}"}
+    - {id: corpus.cat1, at: "3.1", text: "Most frequent category: claims refused or delayed (C02)", printed: "20.2%", source: a1_category, where: {category: C02}, value: share_primary, fmt: "{0:%1}"}
+    - {id: corpus.cat2, at: "3.1", text: "Second: contracting and policy documents (C03)", printed: "12.2%", source: a1_category, where: {category: C03}, value: share_primary, fmt: "{0:%1}"}
+    - {id: corpus.cat3, at: "3.1", text: "Third: periodic information sent late (C05)", printed: "11.1%", source: a1_category, where: {category: C05}, value: share_primary, fmt: "{0:%1}"}
+    - {id: corpus.categories, at: "3.1; 4.2", text: "Categories of the taxonomy", printed: "15", source: a1_category, where: {}, agg: count, value: category, fmt: "{0:d}"}
+    - {id: assistant.dims, at: "3.2", text: "Dimensions of gemini-embedding-001", printed: "3,072", source: cfg_a1_methods, key: methods.M5.dimensions, fmt: "{0:,.0f}"}
+    - {id: assistant.compression.chars, at: "3.2", text: "Compression keeps a median share of the report's characters", printed: "36%", source: rebuild_summary, key: "compression_ratio_chars.v2_gemini-3.7-flash.median", fmt: "{0:%0}"}
+    - {id: assistant.compression.tokens, at: "3.2", text: "Compressed report, median tokens", printed: "434", source: a1_input_length, where: {scope: v2, method: M4}, value: tokens_median, fmt: "{0:,.0f}"}
+    - {id: assistant.umap, at: "3.2", text: "UMAP setting: n_neighbors, min_dist, epochs", printed: "10, 0, 2,000", source: cfg_a2_map, key: [version_settings.v2.n_neighbors, version_settings.v2.min_dist, version_settings.v2.n_epochs], fmt: "{0}, {1:.0f}, {2:,.0f}"}
+    - {id: assistant.context, at: "3.2; Abstract", text: "Decisions pre-selected and passed to the chat", printed: "10", source: cfg_a3_chatbot, key: system.top_k, fmt: "{0}"}
 
-# ------------------------------------------------------------------------------------------------ B2
-- id: b2
-  title: B2 — the experts' ratings of version 1
+# ------------------------------------------------------------------------------------------------ RQ1 labels
+- id: rq1_labels
+  title: "RQ1: silver labels and their audit (Sections 4.2, 5.1; Table 4)"
   claim: >-
-    Five legal experts rated version 1 above the neutral point on every construct (1–5 scale).
+    The relevance labels read from the decisions are correct in 95% to 100% of the audited decisions, by the author's audit
+    and by a second model's review that caught every planted error.
   caveats:
-    - N = 5; the smallest attainable one-sided exact p is 0.031 (all five above neutral). Scenario relevance does not reach it.
-    - The workbook rerun here is identical to the cloud workbook in the paper folder (486 cells; `results/b2_reproduction_check.json`).
+    - The audited legal-basis accuracy refers to the labels before the two parser corrections the audit prompted.
+    - The second model saw the extracted legal-basis field, so its review covers parsing only.
   numbers:
-    - {id: b2.overall, text: "Overall score (15 items), mean and bootstrap 95% CI", source: b2_workbook, sheet: Constructs, where: {Construct: Overall (15 items)}, value: [Mean, Boot_CI95_low, Boot_CI95_high], fmt: "{0:.2f} ({1:.2f} to {2:.2f})"}
-    - {id: b2.value, text: "Value proposition, mean (CI), Wilcoxon p", source: b2_workbook, sheet: Constructs, where: {Construct: Value proposition}, value: [Mean, Boot_CI95_low, Boot_CI95_high, Wilcoxon_exact_p_one_sided], fmt: "{0:.2f} ({1:.2f} to {2:.2f}), p = {3:.3f}"}
-    - {id: b2.core, text: "Core functionality, mean (CI), Wilcoxon p", source: b2_workbook, sheet: Constructs, where: {Construct: Core functionality}, value: [Mean, Boot_CI95_low, Boot_CI95_high, Wilcoxon_exact_p_one_sided], fmt: "{0:.2f} ({1:.2f} to {2:.2f}), p = {3:.3f}"}
-    - {id: b2.interface, text: "Interface quality, mean (CI), Wilcoxon p", source: b2_workbook, sheet: Constructs, where: {Construct: Interface quality}, value: [Mean, Boot_CI95_low, Boot_CI95_high, Wilcoxon_exact_p_one_sided], fmt: "{0:.2f} ({1:.2f} to {2:.2f}), p = {3:.3f}"}
-    - {id: b2.scenario, text: "Scenario relevance, mean (CI), Wilcoxon p", source: b2_workbook, sheet: Constructs, where: {Construct: Scenario relevance}, value: [Mean, Boot_CI95_low, Boot_CI95_high, Wilcoxon_exact_p_one_sided], fmt: "{0:.2f} ({1:.2f} to {2:.2f}), p = {3:.3f}"}
-    - {id: b2.reproduced, text: "Cells of the B2 workbook compared with the cloud version / identical", source: b2_check, key: [cells_compared, identical], fmt: "{0} / {1}"}
+    - {id: rq1.audit.decisions, at: "4.2; 6.5", text: "Decisions in the author's audit", printed: "60", source: a1_label_audit, key: legal_basis.audited, fmt: "{0}"}
+    - {id: rq1.review.decisions, at: "4.2", text: "Decisions per label type in the GPT-5.4 review", printed: "100", source: a1_label_review, key: decisions, fmt: "{0}"}
+    - {id: rq1.review.planted.parts, at: "4.2; 5.1", text: "Planted label errors: legal basis, infringed provision; caught: legal basis, infringed provision", printed: "—", source: a1_label_review, key: ["controls.base.planted", "controls.infringed.planted", "controls.base.caught", "controls.infringed.caught"], fmt: "{0}, {1}; {2}, {3}"}
+    - {id: rq1.review.planted, at: "4.2; 5.1", text: "Planted label errors / caught (legal basis and infringed provision)", printed: "20 / 20 (10 of 10 and 10 of 10)", expr: "[v['rq1.review.planted.parts'][0] + v['rq1.review.planted.parts'][1], v['rq1.review.planted.parts'][2] + v['rq1.review.planted.parts'][3], v['rq1.review.planted.parts'][2], v['rq1.review.planted.parts'][0], v['rq1.review.planted.parts'][3], v['rq1.review.planted.parts'][1]]", fmt: "{0} / {1} ({2} of {3} and {4} of {5})"}
+    - {id: rq1.audit.base, at: "5.1; Table 4", text: "Author's audit, legal basis correct", printed: "57 of 59 (96.6%)", source: a1_label_audit, key: [legal_basis.correct, legal_basis.judged, legal_basis.accuracy], fmt: "{0} of {1} ({2:%1})"}
+    - {id: rq1.review.base, at: "5.1; Table 4", text: "GPT-5.4 review, legal basis correct", printed: "95 of 98 (96.9%)", source: a1_label_review, key: [legal_basis.correct, legal_basis.n, legal_basis.share], fmt: "{0} of {1} ({2:%1})"}
+    - {id: rq1.range, at: "Abstract; 5.1; 8", text: "Range of label accuracy over the audits (lowest to highest share)", printed: "95% to 100%", source: a1_label_audit, key: [infraction_category.accuracy, infringed_provision.accuracy], fmt: "{0:%0} to {1:%0}"}
+    - {id: rq1.base.errors, at: "5.1", text: "Legal-basis errors found by the author", printed: "2", expr: "v['rq1.audit.base'][1] - v['rq1.audit.base'][0]", fmt: "{0:d}"}
+    - {id: rq1.cat.author, at: "5.1", text: "Category: Gemini labels vs the author (agreement of 60, kappa)", printed: "57 of 60", source: a1_label_audit, key: ["infraction_category.correct", "infraction_category.judged"], fmt: "{0} of {1}"}
+    - {id: rq1.cat.author.kappa, at: "5.1", text: "... kappa", printed: "0.94", source: a1_label_review, key: "category.gemini vs hugo.kappa", fmt: "{0:.2f}"}
+    - {id: rq1.cat.reviewer.parts, at: "5.1", text: "Category: Gemini vs GPT-5.4 (agreement share, decisions, kappa)", printed: "—", source: a1_label_review, key: ["category.reviewer vs gemini.agreement", "category.reviewer vs gemini.n", "category.reviewer vs gemini.kappa"], fmt: "{0:.4f} of {1} (kappa {2:.2f})"}
+    - {id: rq1.cat.reviewer, at: "5.1", text: "Category: Gemini vs GPT-5.4 (agreement, kappa)", printed: "97 of 100 (kappa 0.97)", expr: "[v['rq1.cat.reviewer.parts'][0] * v['rq1.cat.reviewer.parts'][1], v['rq1.cat.reviewer.parts'][1], v['rq1.cat.reviewer.parts'][2]]", fmt: "{0:d} of {1} (kappa {2:.2f})"}
+    - {id: rq1.cat.mistral, at: "Abstract (implicit); 5.1", text: "Category: Gemini vs blind Mistral labels on the corpus (agreement, kappa)", printed: "90.7% of 2,390 (kappa 0.90)", source: a1_label_review, key: ["category.gemini vs mistral (corpus).agreement", "category.gemini vs mistral (corpus).n", "category.gemini vs mistral (corpus).kappa"], fmt: "{0:%1} of {1:,.0f} (kappa {2:.2f})"}
+    - {id: rq1.infringed.coverage, at: "5.1", text: "Infringed provision found, common subset", printed: "67.3%", source: a1_coverage, where: {scope: comparison_set, label: infringed provision found in report or vote}, value: share, fmt: "{0:%1}"}
+    - {id: rq1.base.granted, at: "5.1", text: "Legal basis available for granted appeals (decisions with it, of)", printed: "—", source: review_summary, key: ["legal_basis_coverage_by_outcome.provido.0", "legal_basis_coverage_by_outcome.provido.1"], fmt: "{0} of {1}"}
+    - {id: rq1.base.granted.share, at: "5.1", text: "... as a share", printed: "91.2%", expr: "v['rq1.base.granted'][0] / v['rq1.base.granted'][1]", fmt: "{0:%1}"}
+    - {id: rq1.base.dismissed, at: "5.1", text: "Legal basis available for dismissed appeals", printed: "811 of 870", source: review_summary, key: [legal_basis_coverage_by_outcome.nao_provido.0, legal_basis_coverage_by_outcome.nao_provido.1], fmt: "{0} of {1}"}
+    - {id: rq1.base.dismissed.share, at: "5.1", text: "... as a share", printed: "93.2%", expr: "v['rq1.base.dismissed'][0] / v['rq1.base.dismissed'][1]", fmt: "{0:%1}"}
+    - {id: rq1.relaxed.threshold, at: "Table 3", text: "Jaccard threshold of the relaxed definitions", printed: "0.5", source: cfg_a1_labels, key: relevance.jaccard_threshold, fmt: "{0}"}
 
-# ------------------------------------------------------------------------------------------------ B3
-- id: b3
-  title: B3 — themes of the experts' open answers
+# ------------------------------------------------------------------------------------------------ RQ1 retrieval
+- id: rq1_retrieval
+  title: "RQ1: retrieval benchmark (Sections 4.3, 5.1, 6.1; Tables 5, 6; Figure 3)"
   claim: >-
-    The open answers value precedent filtering and chatbot synthesis, and ask for more complete and reliable output.
-  caveats:
-    - Coded by the author alone with an approved codebook (no second coder; ground rule and DECISIONS 2026-10-05).
-  numbers:
-    - {id: b3.T01, text: "Experts raising T01", source: b3_matrix, where: {theme: T01}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T02, text: "Experts raising T02", source: b3_matrix, where: {theme: T02}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T03, text: "Experts raising T03", source: b3_matrix, where: {theme: T03}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T04, text: "Experts raising T04", source: b3_matrix, where: {theme: T04}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T05, text: "Experts raising T05", source: b3_matrix, where: {theme: T05}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T06, text: "Experts raising T06", source: b3_matrix, where: {theme: T06}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T07, text: "Experts raising T07", source: b3_matrix, where: {theme: T07}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T08, text: "Experts raising T08", source: b3_matrix, where: {theme: T08}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T09, text: "Experts raising T09", source: b3_matrix, where: {theme: T09}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T10, text: "Experts raising T10", source: b3_matrix, where: {theme: T10}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T11, text: "Experts raising T11", source: b3_matrix, where: {theme: T11}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-    - {id: b3.T12, text: "Experts raising T12", source: b3_matrix, where: {theme: T12}, value: [label, n_experts], fmt: "{1} of 5 ({0})"}
-
-# ------------------------------------------------------------------------------------------------ A1 labels
-- id: a1_labels
-  title: A1 — the silver labels are reliable
-  claim: >-
-    The relevance labels read from the decisions are correct in nearly every audited case, by the author's audit and by a
-    second model's review.
-  caveats:
-    - The audited legal-basis accuracy refers to the labels before two parser corrections that the audit itself prompted.
-    - The category labeller (Gemini) is of the system's family; a blind second labelling by Mistral gives the same benchmark results.
-  numbers:
-    - {id: a1.audit.base, text: "Author's audit, legal basis: correct of judged (Wilson 95%)", source: a1_label_audit, key: [legal_basis.correct, legal_basis.judged, legal_basis.wilson_95.0, legal_basis.wilson_95.1], fmt: "{0} of {1} ({2:%1} to {3:%1})"}
-    - {id: a1.audit.penalty, text: "Author's audit, penalty type", source: a1_label_audit, key: [penalty_type.correct, penalty_type.judged], fmt: "{0} of {1}"}
-    - {id: a1.audit.infringed, text: "Author's audit, infringed provision", source: a1_label_audit, key: [infringed_provision.correct, infringed_provision.judged], fmt: "{0} of {1}"}
-    - {id: a1.audit.category, text: "Author's audit, infraction category", source: a1_label_audit, key: [infraction_category.correct, infraction_category.judged], fmt: "{0} of {1}"}
-    - {id: a1.review.base, text: "GPT-5.4 review, legal basis correct (Wilson 95%)", source: a1_label_review, key: [legal_basis.correct, legal_basis.n, legal_basis.wilson_95.0, legal_basis.wilson_95.1], fmt: "{0} of {1} ({2:%1} to {3:%1})"}
-    - {id: a1.review.penalty, text: "GPT-5.4 review, penalty type identical", source: a1_label_review, key: [penalty_type.correct, penalty_type.n], fmt: "{0} of {1}"}
-    - {id: a1.review.infringed, text: "GPT-5.4 review, infringed provision confirmed", source: a1_label_review, key: [infringed_provision.correct, infringed_provision.n], fmt: "{0} of {1}"}
-    - {id: a1.review.controls, text: "Planted label errors caught (legal basis + infringed provision)", source: a1_label_review, key: [controls.base.caught, controls.infringed.caught, controls.base.planted, controls.infringed.planted], fmt: "{0} of {2} (legal basis), {1} of {3} (infringed provision)"}
-    - {id: a1.kappa.gemini_mistral, text: "Category: Gemini vs Mistral on the corpus, agreement and Cohen's kappa", source: a1_label_review, key: ["category.gemini vs mistral (corpus).n", "category.gemini vs mistral (corpus).agreement", "category.gemini vs mistral (corpus).kappa"], fmt: "{1:%1}, kappa {2:.2f} (n = {0:,.0f})"}
-    - {id: a1.kappa.reviewer_gemini, text: "Category: GPT-5.4 vs Gemini, agreement and kappa (100 decisions)", source: a1_label_review, key: ["category.reviewer vs gemini.agreement", "category.reviewer vs gemini.kappa"], fmt: "{0:%0}, kappa {1:.2f}"}
-
-# ------------------------------------------------------------------------------------------------ A1 retrieval
-- id: a1
-  title: A1 — version 2 retrieves similar decisions better than version 1
-  claim: >-
-    On the 1,503 decisions both versions hold, version 2's retrieval vector (full report and its compression, embedded and
-    summed) ranks decisions with the same legal basis higher than version 1's, and it is the best of nine methods under
-    every relevance definition.
+    The fused vector ranks first of nine methods under each of the six relevance definitions, with a moderate gain over the
+    original method and over the full report that holds on the held-out queries and on the full corpus.
   caveats:
     - Silver labels and binary relevance; document-to-document retrieval only.
-    - The vector was chosen on half of the queries (Phase 4.1); the held-out half gives the same margin (DECISIONS 2026-10-10 — the table reports all queries, the held-out half as a check).
-    - The compression is not deterministic; the fused vector keeps 7.9 of a decision's 10 neighbours when the compression is rerun.
+    - The fused vector was chosen on the development half of the queries (Section 4.3); the held-out half is reported apart.
   numbers:
-    - {id: a1.queries, text: "Queries with R-base on the comparison set", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M4, metric: nDCG@10}, value: queries, fmt: "{0:d}"}
-    - {id: a1.v2.ndcg, text: "Version 2, nDCG@10, R-base, comparison set (95% CI)", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M4, metric: nDCG@10}, value: [mean, ci_low, ci_high], fmt: "{0:.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a1.v1.ndcg, text: "Version 1, nDCG@10, R-base, comparison set (95% CI)", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M3, metric: nDCG@10}, value: [mean, ci_low, ci_high], fmt: "{0:.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a1.diff.ndcg, text: "Version 2 − version 1, nDCG@10, R-base, comparison set (Holm p)", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M3, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p {3:p}"}
-    - {id: a1.diff.r5, text: "Version 2 − version 1, Recall@5, R-base, comparison set (Holm p)", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M3, metric: R@5}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p = {3:p}"}
-    - {id: a1.diff.mar, text: "Version 2 − version 1, mAR, R-base, comparison set (Holm p)", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M3, metric: mAR}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p {3:p}"}
-    - {id: a1.diff.ndcg.v2, text: "Version 2 − version 1, nDCG@10, R-base, all 2,390 decisions", source: a1_contrasts, where: {scope: v2, relevance: R-base, contrast: M4 - M3, metric: nDCG@10}, value: [diff, ci_low, ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a1.v2.cat, text: "Version 2, nDCG@10, R-cat, comparison set", source: a1_main, where: {scope: comparison_set, relevance: R-cat, method: M4, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a1.v1.cat, text: "Version 1, nDCG@10, R-cat, comparison set", source: a1_main, where: {scope: comparison_set, relevance: R-cat, method: M3, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a1.diff.cat, text: "Version 2 − version 1, nDCG@10, R-cat, comparison set (Holm p)", source: a1_contrasts, where: {scope: comparison_set, relevance: R-cat, contrast: M4 - M3, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p {3:p}"}
-    - {id: a1.v2.catmistral, text: "Version 2, nDCG@10, R-cat-mistral (Mistral's blind labels), comparison set", source: a1_main, where: {scope: comparison_set, relevance: R-cat-mistral, method: M4, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a1.v1.catmistral, text: "Version 1, nDCG@10, R-cat-mistral, comparison set", source: a1_main, where: {scope: comparison_set, relevance: R-cat-mistral, method: M3, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a1.diff.full, text: "Version 2 − full report alone, nDCG@10, R-base, comparison set (Holm p)", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M5, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p {3:p}"}
-    - {id: a1.diff.comp, text: "Version 2 − compression alone, nDCG@10, R-base, comparison set (Holm p)", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M4c, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p {3:p}"}
-    - {id: a1.several, text: "Version 2 − version 1, nDCG@10, queries with several provisions, comparison set (Holm p)", source: a1_complexity_contrasts, where: {scope: comparison_set, relevance: R-base, infractions: several, contrast: M4 - M3, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p = {3:p}"}
-    - {id: a1.one, text: "Version 2 − version 1, nDCG@10, queries with one provision, comparison set (Holm p)", source: a1_complexity_contrasts, where: {scope: comparison_set, relevance: R-base, infractions: one, contrast: M4 - M3, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p {3:p}"}
-    - {id: a1.several.v2, text: "Version 2 − version 1, several provisions, all 2,390 decisions (Holm p)", source: a1_complexity_contrasts, where: {scope: v2, relevance: R-base, infractions: several, contrast: M4 - M3, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}), p = {3:p}"}
-    - {id: a1.heldout.gain, text: "Choice of the vector, held-out queries: fused − compression alone, selection score (95% CI)", source: a1_selection, key: [held_out_difference_to_current.difference, held_out_difference_to_current.ci_low, held_out_difference_to_current.ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a1.dev.gain, text: "Choice of the vector, development queries: the same difference", source: a1_selection, key: [development_difference_to_current.difference, development_difference_to_current.ci_low, development_difference_to_current.ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a1.heldout.best, text: "Best of nine candidates on the held-out queries", source: a1_selection, key: best_on_held_out, fmt: "{0}"}
-    - {id: a1.stability.fused, text: "Neighbours kept of 10 after a second compression run: fused / compression alone", source: a1_selection, key: [neighbours_kept_of_10_after_a_second_compression.fused_50, neighbours_kept_of_10_after_a_second_compression.compressed], fmt: "{0:.1f} / {1:.1f}"}
-    - {id: a1.outcome, text: "Share of a decision's 10 nearest neighbours with the same outcome, version 2 (comparison set; chance)", source: a1_outcome, where: {scope: comparison_set, proxy: outcome, method: M4}, value: [share_same, share_expected_by_chance], fmt: "{0:.3f} (chance {1:.3f})"}
-    - {id: a1.outcome.v1, text: "The same share for version 1", source: a1_outcome, where: {scope: comparison_set, proxy: outcome, method: M3}, value: share_same, fmt: "{0:.3f}"}
+    - {id: rq1.trunc.gemini, at: "4.3", text: "Reports truncated, common subset, gemini-embedding-001", printed: "44.2%", source: a1_input_length, where: {scope: comparison_set, method: M5}, value: share_truncated, fmt: "{0:%1}"}
+    - {id: rq1.trunc.original, at: "4.3", text: "... original method", printed: "45.3%", source: a1_input_length, where: {scope: comparison_set, method: M3}, value: share_truncated, fmt: "{0:%1}"}
+    - {id: rq1.trunc.bge, at: "4.3", text: "... BGE-M3 (limit)", printed: "2.9% (8,192)", source: a1_input_length_local, where: {scope: comparison_set, method: M6}, value: [share_truncated, limit_tokens], fmt: "{0:%1} ({1:,.0f})"}
+    - {id: rq1.trunc.e5, at: "4.3", text: "... multilingual-E5-large (limit)", printed: "96.4% (512)", source: a1_input_length_local, where: {scope: comparison_set, method: M7}, value: [share_truncated, limit_tokens], fmt: "{0:%1} ({1:,.0f})"}
+    - {id: rq1.e5.read, at: "4.3; 6.1", text: "Share of the text multilingual-E5-large reads", printed: "22%", source: a1_input_length_local, where: {scope: comparison_set, method: M7}, value: share_of_tokens_read, fmt: "{0:%0}"}
+    - {id: rq1.bm25, at: "4.3", text: "BM25 parameters k1, b", printed: "1.5, 0.75", source: cfg_a1_methods, key: [methods.M2.k1, methods.M2.b], fmt: "{0}, {1}"}
+    - {id: rq1.common, at: "4.3", text: "Decisions of the common subset", printed: "1,503", source: a1_coverage, where: {scope: comparison_set, label: outcome}, value: decisions, fmt: "{0:,.0f}"}
+    - {id: rq1.labelled, at: "4.3", text: "Common subset with a strict legal-basis label", printed: "92.1%", source: a1_coverage, where: {scope: comparison_set, label: R-base key (a specific provision in the basis)}, value: [share, with_label], fmt: "{0:%1}"}
+    - {id: rq1.queries, at: "4.3; Table 5", text: "Queries under the strict definition, common subset", printed: "824", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M4, metric: nDCG@10}, value: queries, fmt: "{0:d}"}
+    - {id: rq1.queries.v2, at: "Table 5", text: "Queries under the strict definition, full corpus", printed: "1,381", source: a1_selection, key: queries.all.R-base, fmt: "{0:,.0f}"}
+    - {id: rq1.queries.held, at: "5.1; Table 5", text: "Held-out queries of the common subset", printed: "433", source: review_summary, key: comparison_set_held_out_M4-M5.queries, fmt: "{0}"}
+    - {id: rq1.resamples, at: "4.1", text: "Bootstrap resamples", printed: "10,000", source: cfg_a1_methods, key: bootstrap_resamples, fmt: "{0:,.0f}"}
+    - {id: rq1.fused.ndcg, at: "Abstract; Table 5", text: "Fused vector, nDCG@10, strict, common subset", printed: "0.403", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M4, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.bm25.held, at: "Abstract", text: "BM25, nDCG@10, strict, held-out queries", printed: "0.305", source: review_a1, where: {scope: comparison_set, split: held_out, relevance: R-base, method: M2}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.fused.held, at: "Abstract (0.403 on held-out queries); Table 5", text: "Fused vector, nDCG@10, strict, held-out queries", printed: "0.403", source: review_a1, where: {scope: comparison_set, split: held_out, relevance: R-base, method: M4}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.gain.original, at: "5.1", text: "Fused − original method, nDCG@10, strict, common subset", printed: "0.043", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M3, metric: nDCG@10}, value: [diff, mean_b], fmt: "{0:.3f}"}
+    - {id: rq1.gain.original.rel, at: "5.1", text: "... relative gain", printed: "about 12%", expr: "v['rq1.gain.original'][0] / v['rq1.gain.original'][1]", fmt: "about {0:%0}"}
+    - {id: rq1.gain.full, at: "5.1", text: "Fused − full report, nDCG@10, strict, common subset", printed: "0.020", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M5, metric: nDCG@10}, value: [diff, mean_b], fmt: "{0:.3f}"}
+    - {id: rq1.gain.full.rel, at: "5.1", text: "... relative gain", printed: "about 5%", expr: "v['rq1.gain.full'][0] / v['rq1.gain.full'][1]", fmt: "about {0:%0}"}
+    - {id: rq1.held.original, at: "5.1", text: "Held-out queries: fused − original method (95% CI, p)", printed: "0.044 (95% CI 0.026 to 0.062, p < 0.001)", source: review_summary, key: [comparison_set_held_out_M4-M3.diff, comparison_set_held_out_M4-M3.ci_low, comparison_set_held_out_M4-M3.ci_high, comparison_set_held_out_M4-M3.p], fmt: "{0:.3f} (95% CI {1:.3f} to {2:.3f}, p {3:p})"}
+    - {id: rq1.held.full, at: "5.1", text: "Held-out queries: fused − full report (95% CI, p)", printed: "0.018 (0.003 to 0.033, p = 0.020)", source: review_summary, key: [comparison_set_held_out_M4-M5.diff, comparison_set_held_out_M4-M5.ci_low, comparison_set_held_out_M4-M5.ci_high, comparison_set_held_out_M4-M5.p], fmt: "{0:.3f} ({1:.3f} to {2:.3f}, p = {3:p})"}
+    - {id: rq1.r5.full, at: "5.1; Table 6", text: "Fused − full report, Recall@5 (Holm p)", printed: "+0.007, p = 0.221", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4 - M5, metric: R@5}, value: [diff, p_holm], fmt: "{0:+.3f}, p = {1:p}"}
+    - {id: rq1.mistral.fused, at: "5.1", text: "Fused vector under the blind Mistral category definition", printed: "0.693", source: a1_main, where: {scope: comparison_set, relevance: R-cat-mistral, method: M4, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.mistral.next, at: "5.1", text: "... next method (compressed report)", printed: "0.659", source: a1_main, where: {scope: comparison_set, relevance: R-cat-mistral, method: M4c, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.base.full, at: "5.1", text: "Full report under the strict legal basis (printed '0.383 against 0.352', the compressed report's being rq1.base.comp)", printed: "0.383", source: a1_contrasts, where: {"scope": "comparison_set", "relevance": "R-base", "contrast": "M4 - M5", "metric": "nDCG@10"}, value: mean_b, fmt: "{0:.3f}"}
+    - {id: rq1.base.comp, at: "5.1", text: "... compressed report", printed: "0.352", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M4c, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.cat.comp, at: "5.1", text: "Compressed report under the Gemini category (printed '0.658 against 0.642', the full report's being rq1.cat.full)", printed: "0.658", source: a1_main, where: {"scope": "comparison_set", "relevance": "R-cat", "method": "M4c", "metric": "nDCG@10"}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.cat.full, at: "5.1", text: "... full report", printed: "0.642", source: a1_main, where: {scope: comparison_set, relevance: R-cat, method: M5, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.prov.tfidf, at: "5.1", text: "TF-IDF under the infringed provision (third)", printed: "0.361", source: a1_main, where: {scope: comparison_set, relevance: R-prov, method: M1, metric: nDCG@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.v2.original, at: "5.1; Table 6", text: "Fused − original method, full corpus", printed: "+0.047", source: a1_contrasts, where: {scope: v2, relevance: R-base, contrast: M4 - M3, metric: nDCG@10}, value: diff, fmt: "{0:+.3f}"}
+    - {id: rq1.cat.original, at: "5.1; Table 6", text: "Fused − original method, Gemini category", printed: "+0.092", source: a1_contrasts, where: {scope: comparison_set, relevance: R-cat, contrast: M4 - M3, metric: nDCG@10}, value: diff, fmt: "{0:+.3f}"}
+    - {id: rq1.compression.model, at: "5.1; Table 6", text: "Compression model, larger − smaller, strict (Holm p)", printed: "−0.003, p = 0.695", source: a1_contrasts, where: {scope: comparison_set, relevance: R-base, contrast: M4c - M4b, metric: nDCG@10}, value: [diff, p_holm], fmt: "{0:+.3f}, p = {1:p}"}
+    - {id: rq1.sel.dev, at: "5.1", text: "Selection score, development queries: equal-weight fusion / compressed report", printed: "0.577 / 0.538", source: a1_selection, key: [development_scores.fused_50, development_scores.compressed], fmt: "{0:.3f} / {1:.3f}"}
+    - {id: rq1.sel.held, at: "5.1", text: "Selection score, held-out queries: fusion / compressed report", printed: "0.571 / 0.530", source: a1_selection, key: [held_out_scores.fused_50, held_out_scores.compressed], fmt: "{0:.3f} / {1:.3f}"}
+    - {id: rq1.sel.chunks, at: "5.1", text: "Held-out selection score: full report in chunks / in one call", printed: "0.513 / 0.527", source: a1_selection, key: [held_out_scores.full_chunked, held_out_scores.full], fmt: "{0:.3f} / {1:.3f}"}
+    - {id: rq1.sel.candidates, at: "4.3", text: "Candidates compared in the selection step", printed: "9", source: a1_selection, key: "len:development_scores", fmt: "{0}"}
+    - {id: rq1.stability, at: "5.1", text: "Neighbours of 10 kept after a second compression run: fused / compressed", printed: "7.9 / 5.5", source: a1_selection, key: [neighbours_kept_of_10_after_a_second_compression.fused_50, neighbours_kept_of_10_after_a_second_compression.compressed], fmt: "{0:.1f} / {1:.1f}"}
+    - {id: rq1.one, at: "5.1", text: "Fused − full report, single-provision queries (CI, p; queries)", printed: "+0.033, 0.022 to 0.044, p < 0.001; 532 queries", source: a1_complexity_contrasts, where: {scope: comparison_set, relevance: R-base, infractions: one, contrast: M4 - M5, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm, queries], fmt: "{0:+.3f}, {1:.3f} to {2:.3f}, p {3:p}; {4:d} queries"}
+    - {id: rq1.several, at: "5.1", text: "Fused − full report, several provisions (CI, p; queries)", printed: "−0.002 (−0.022 to 0.017, p = 0.830; 292 queries)", source: a1_complexity_contrasts, where: {scope: comparison_set, relevance: R-base, infractions: several, contrast: M4 - M5, metric: nDCG@10}, value: [diff, ci_low, ci_high, p_holm, queries], fmt: "{0:+.3f} ({1:.3f} to {2:.3f}, p = {3:p}; {4:d} queries)"}
+    - {id: rq1.several.cat.min, at: "5.1", text: "Category definitions, several infractions: fused minus full report, Gemini category (printed '+0.033 to +0.062')", printed: "+0.033", source: a1_complexity_contrasts, where: {"scope": "comparison_set", "infractions": "several", "contrast": "M4 - M5", "metric": "nDCG@10", "relevance": "R-cat"}, value: ["diff", "p_holm"], fmt: "{0:+.3f}"}
+    - {id: rq1.several.cat.max, at: "5.1", text: "... every-category definition", printed: "+0.062", source: a1_complexity_contrasts, where: {"scope": "comparison_set", "infractions": "several", "contrast": "M4 - M5", "metric": "nDCG@10", "relevance": "R-cat-multi"}, value: ["diff", "p_holm"], fmt: "{0:+.3f}"}
+    - {id: rq1.one.original, at: "5.1", text: "Fused − original method, single-provision queries", printed: "+0.050", source: a1_complexity_contrasts, where: {scope: comparison_set, relevance: R-base, infractions: one, contrast: M4 - M3, metric: nDCG@10}, value: diff, fmt: "{0:+.3f}"}
+    - {id: rq1.several.original, at: "5.1", text: "Fused − original method, several provisions, common subset (p)", printed: "+0.031 (p = 0.024)", source: a1_complexity_contrasts, where: {scope: comparison_set, relevance: R-base, infractions: several, contrast: M4 - M3, metric: nDCG@10}, value: [diff, p_holm], fmt: "{0:+.3f} (p = {1:p})"}
+    - {id: rq1.several.original.v2, at: "5.1", text: "... full corpus (p)", printed: "+0.017 (p = 0.119)", source: a1_complexity_contrasts, where: {scope: v2, relevance: R-base, infractions: several, contrast: M4 - M3, metric: nDCG@10}, value: [diff, p_holm], fmt: "{0:+.3f} (p = {1:p})"}
+    - {id: rq1.rrf.tfidf, at: "5.1", text: "Rank fusion with TF-IDF, strict", printed: "0.384", source: review_a1, where: {scope: comparison_set, split: all, relevance: R-base, method: M4+M1 (RRF)}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.rrf.bm25, at: "5.1", text: "Rank fusion with BM25, strict", printed: "0.377", source: review_a1, where: {scope: comparison_set, split: all, relevance: R-base, method: M4+M2 (RRF)}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.rrf.prov, at: "5.1", text: "Rank fusion with TF-IDF, infringed provision (printed '0.389 against 0.388', the fused vector's being rq1.rrf.prov.fused)", printed: "0.389", source: review_a1, where: {"scope": "comparison_set", "split": "all", "relevance": "R-prov", "method": "M4+M1 (RRF)"}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.rrf.prov.fused, at: "5.1", text: "... fused vector", printed: "0.388", source: review_a1, where: {scope: comparison_set, split: all, relevance: R-prov, method: M4}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.ensemble, at: "5.1", text: "Plain ensemble (full report + original method), strict", printed: "0.391", source: review_a1, where: {scope: comparison_set, split: all, relevance: R-base, method: M5+M3 (ensemble)}, value: nDCG@10, fmt: "{0:.3f}"}
+    - {id: rq1.length, at: "5.1", text: "Fused − full report, reports of 513 to 2,048 tokens (95% CI)", printed: "+0.019, 95% CI 0.005 to 0.032", source: review_summary, key: [fused_minus_full_by_length.1.tokens, fused_minus_full_by_length.1.diff, fused_minus_full_by_length.1.ci_low, fused_minus_full_by_length.1.ci_high], fmt: "{1:+.3f}, 95% CI {2:.3f} to {3:.3f}"}
+    - {id: rq1.length.bin, at: "5.1", text: "... the report-length bin (tokens of the embedding call)", printed: "513 to 2,048", source: review_summary, key: "fused_minus_full_by_length.1.tokens", check: "x[0] == '513 to 2048'", fmt: "{0}"}
+    - {id: rq1.notices.top10, at: "5.1; 6.1", text: "Test notices as queries: source decision among the ten retrieved", printed: "14 of 15", source: review_summary, key: [notices_as_queries.source_in_top_10, notices_as_queries.notices], fmt: "{0} of {1}"}
+    - {id: rq1.notices.share, at: "5.1", text: "... mean share of precedents with exactly the notice's legal basis", printed: "62%", source: review_summary, key: notices_as_queries.mean_share_same_legal_basis, fmt: "{0:%0}"}
+    - {id: rq1.p5, at: "6.1", text: "Fused vector, P@5, strict", printed: "0.334", source: a1_main, where: {scope: comparison_set, relevance: R-base, method: M4, metric: P@5}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq1.unmatched, at: "6.1", text: "Labelled decisions of the common subset with no exact match (not queries)", printed: "40%", expr: "1 - v['rq1.queries'] / v['rq1.labelled'][1]", fmt: "{0:%0}"}
+    - {id: rq1.tau.min, at: "6.1", text: "Kendall's tau with the strict ranking: infringed provision", printed: "0.67", source: review_summary, key: tau_with_strict.comparison_set.R-prov, fmt: "{0:.2f}"}
+    - {id: rq1.tau.max, at: "6.1", text: "... category definitions (highest)", printed: "0.72", source: review_summary, key: tau_with_strict.comparison_set.R-cat, fmt: "{0:.2f}"}
+    - {id: rq1.usefulness.queries, at: "4.3; 7", text: "Usefulness check: queries", printed: "20", source: usefulness, where: {method: M4, measure: useful@3}, value: queries, fmt: "{0}"}
+    - {id: rq1.usefulness.pairs, at: "4.3", text: "Usefulness check: distinct pairs", printed: "140", source: usefulness_labels, where: {label: R-base}, agg: sum, value: pairs, fmt: "{0:d}"}
+    - {id: rq1.useful.fused, at: "5.1; 6.1", text: "Fused vector: share of its three first decisions judged useful (95% CI)", printed: "75% (95% CI 63% to 87%)", source: usefulness, where: {method: M4, measure: useful@3}, value: [value, ci_low, ci_high], fmt: "{0:%0} (95% CI {1:%0} to {2:%0})"}
+    - {id: rq1.useful.fused.partly, at: "5.1", text: "... useful or partly useful", printed: "93%", source: usefulness, where: {method: M4, measure: useful_or_partly@3}, value: value, fmt: "{0:%0}"}
+    - {id: rq1.useful.original, at: "5.1", text: "Original method: useful in the top three (printed '45% and 83%', the second being rq1.useful.original.partly)", printed: "45%", source: usefulness, where: {"method": "M3", "measure": "useful@3"}, value: value, fmt: "{0:%0}"}
+    - {id: rq1.useful.original.partly, at: "5.1", text: "... useful or partly", printed: "83%", source: usefulness, where: {method: M3, measure: useful_or_partly@3}, value: value, fmt: "{0:%0}"}
+    - {id: rq1.useful.bm25, at: "5.1", text: "BM25: useful", printed: "58%", source: usefulness, where: {method: M2, measure: useful@3}, value: value, fmt: "{0:%0}"}
+    - {id: rq1.useful.bm25.partly, at: "5.1", text: "... useful or partly", printed: "82%", source: usefulness, where: {method: M2, measure: useful_or_partly@3}, value: value, fmt: "{0:%0}"}
+    - {id: rq1.useful.vs.original, at: "5.1", text: "Useful share, fused − original method (Holm p)", printed: "+0.30, Holm p = 0.014", source: usefulness, where: {method: M3, measure: useful@3}, value: [fused_minus_method, p_holm], fmt: "{0:+.2f}, Holm p = {1:p}"}
+    - {id: rq1.useful.vs.bm25, at: "5.1", text: "Useful share, fused − BM25 (Holm p)", printed: "+0.17, p = 0.083", source: usefulness, where: {method: M2, measure: useful@3}, value: [fused_minus_method, p_holm], fmt: "{0:+.2f}, p = {1:p}"}
+    - {id: rq1.mark.fused, at: "5.1", text: "Mean mark (0-2): fused vector", printed: "1.68", source: usefulness, where: {method: M4, measure: mean@3}, value: value, fmt: "{0:.2f}"}
+    - {id: rq1.mark.original, at: "5.1", text: "Mean mark: original method (Holm p of the contrast)", printed: "1.28 (p = 0.020)", source: usefulness, where: {method: M3, measure: mean@3}, value: [value, p_holm], fmt: "{0:.2f} (p = {1:p})"}
+    - {id: rq1.mark.bm25, at: "5.1", text: "Mean mark: BM25 (Holm p of the contrast)", printed: "1.40 (p = 0.043)", source: usefulness, where: {method: M2, measure: mean@3}, value: [value, p_holm], fmt: "{0:.2f} (p = {1:p})"}
+    - {id: rq1.first.fused, at: "5.1", text: "First decision useful, fused vector, of 20 queries (printed '16, 11, 13' with rq1.first.original and rq1.first.bm25)", printed: "16", source: usefulness, where: {"method": "M4", "measure": "useful@1"}, value: useful_queries, fmt: "{0:d}"}
+    - {id: rq1.first.original, at: "5.1", text: "... original method", printed: "11", source: usefulness, where: {method: M3, measure: useful@1}, value: useful_queries, fmt: "{0:d}"}
+    - {id: rq1.first.bm25, at: "5.1", text: "... BM25", printed: "13", source: usefulness, where: {method: M2, measure: useful@1}, value: useful_queries, fmt: "{0:d}"}
+    - {id: rq1.strict.useful, at: "5.1; 6.1; 8", text: "Pairs sharing the strict legal basis judged useful", printed: "21 of 21", source: usefulness_cross, where: {same_strict_legal_basis: true}, agg: sum, value: [useful, pairs], fmt: "{0:d} of {1:d}"}
+    - {id: rq1.nonstrict.useful, at: "5.1", text: "Pairs without it judged useful / of", printed: "53 of the 119", source: usefulness_cross, where: {same_strict_legal_basis: false}, agg: sum, value: [useful, pairs], fmt: "{0:d} of the {1:d}"}
+    - {id: rq1.nonstrict.samecat, at: "5.1", text: "... of these, of the same infraction category", printed: "45", source: usefulness_cross, where: {same_strict_legal_basis: false, same_category: true}, value: useful, fmt: "{0:d}"}
 
-# ------------------------------------------------------------------------------------------------ A2
-- id: a2
-  title: A2 — the map reproduces the embedding space, with known limits
+# ------------------------------------------------------------------------------------------------ RQ2
+- id: rq2
+  title: "RQ2: the map (Sections 4.4, 5.2, 6.2; Table 7)"
   claim: >-
-    Version 2's map keeps the infraction category of a decision's neighbours almost as well as the embedding space and
-    better than version 1's map; it is an aid next to semantic similarity, not a substitute for it (DECISIONS 2026-10-10).
+    The served map keeps infraction categories almost as well as the embedding space but loses more than half of a
+    decision's ten nearest neighbours; the label-free selection moved the UMAP setting from rank 24 to rank 1 of 30.
   caveats:
-    - About 4.5 of a decision's 10 nearest map neighbours are among its 10 most similar decisions; t-SNE keeps nearest neighbours better, but a new case cannot be placed on it (UMAP stays).
-    - The UMAP setting was selected on these unsupervised metrics over a grid of 30 candidates (Phase 5.1a).
-    - The map is exactly reproducible only with the pinned library versions and row order; a refit with another seed rearranges the layout.
+    - The UMAP setting was chosen from 30 on these metrics, while t-SNE and PaCMAP used one setting each.
   numbers:
-    - {id: a2.samecat.map, text: "Same category among the 10 nearest map neighbours, served map (2,390)", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: same_label@10/R-cat}, value: mean, fmt: "{0:%1}"}
-    - {id: a2.samecat.space, text: "... among the 10 nearest decisions in the embedding space", source: a2_metrics, where: {set: v2_full, projection: original, metric: same_label@10/R-cat}, value: mean, fmt: "{0:%1}"}
-    - {id: a2.samecat.chance, text: "... by chance", source: a2_metrics, where: {set: v2_full, projection: original, metric: same_label_chance@10/R-cat}, value: mean, fmt: "{0:%1}"}
-    - {id: a2.trust10, text: "Trustworthiness at k = 10, served map (2,390)", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: trustworthiness@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.cont10, text: "Continuity at k = 10, served map (2,390)", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: continuity@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.jaccard, text: "kNN Jaccard at 10 (map neighbours vs most similar decisions), served map", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: knn_jaccard@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.tsne.trust10, text: "t-SNE on the same vectors: trustworthiness at 10 / kNN Jaccard", source: a2_metrics, where: {set: v2_full, projection: tsne_p30, metric: trustworthiness@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.tsne.jaccard, text: "t-SNE: kNN Jaccard at 10", source: a2_metrics, where: {set: v2_full, projection: tsne_p30, metric: knn_jaccard@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.v1.trust10, text: "Version 1's map on the comparison set: trustworthiness at 10 (mean of five seeds)", source: a2_metrics, where: {set: v1_comparison, projection: umap_n15_d0.1, metric: trustworthiness@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.v2cs.trust10, text: "Version 2's served map on the comparison set: trustworthiness at 10", source: a2_metrics, where: {set: v2_comparison, projection: frozen_v2, metric: trustworthiness@10}, value: mean, fmt: "{0:.3f}"}
-    - {id: a2.v1.samecat, text: "Version 1's map on the comparison set: same category among 10 nearest", source: a2_metrics, where: {set: v1_comparison, projection: umap_n15_d0.1, metric: same_label@10/R-cat}, value: mean, fmt: "{0:%1}"}
-    - {id: a2.v2cs.samecat, text: "Version 2's served map on the comparison set: same category among 10 nearest", source: a2_metrics, where: {set: v2_comparison, projection: frozen_v2, metric: same_label@10/R-cat}, value: mean, fmt: "{0:%1}"}
-    - {id: a2.selected.rank, text: "UMAP selection: rank of the chosen setting (n_neighbors 10, min_dist 0) / of production's previous 30 / 0.01, of candidates", source: a2_selection, key: [selected.rank, current.rank, candidates], fmt: "{0} / {1} of {2}"}
-    - {id: a2.seed, text: "Two seeds of version 2's setting (2,390): Procrustes disparity / shared 10 nearest map neighbours", source: a2_seed, where: {set: v2_full, projection: umap_n10_d0}, value: [procrustes_mean, map_knn_jaccard@10_mean], fmt: "{0:.2f} / {1:%1}"}
-    - {id: a2.reference.identical, text: "Reference pipeline (public libraries): UMAP refit identical to the served map / largest difference", source: release_reference, key: [offline.map.identical, offline.map.max_abs_difference], fmt: "{0} / {1}"}
+    - {id: rq2.settings, at: "4.4", text: "UMAP settings compared", printed: "30", source: a2_selection, key: candidates, fmt: "{0}"}
+    - {id: rq2.grid.min, at: "4.4", text: "UMAP grid: smallest n_neighbors and min_dist", printed: "—", source: a2_candidates, where: {"family": "umap"}, agg: min, value: ["n_neighbors", "min_dist"], fmt: "{0:.0f}, {1}"}
+    - {id: rq2.grid.max, at: "4.4", text: "... largest", printed: "—", source: a2_candidates, where: {"family": "umap"}, agg: max, value: ["n_neighbors", "min_dist"], fmt: "{0:.0f}, {1}"}
+    - {id: rq2.grid, at: "4.4", text: "UMAP grid ranges", printed: "n_neighbors 5 to 50, min_dist 0 to 0.25", expr: "[v['rq2.grid.min'][0], v['rq2.grid.max'][0], v['rq2.grid.min'][1], v['rq2.grid.max'][1]]", fmt: "n_neighbors {0:.0f} to {1:.0f}, min_dist {2:.0f} to {3:.2f}"}
+    - {id: rq2.seeds, at: "4.4", text: "Seeds per setting", printed: "5", source: a2_seed, where: {set: v2_full, projection: umap_n10_d0}, value: fits, fmt: "{0:d}"}
+    - {id: rq2.pairs, at: "4.4", text: "Pairs of the distance correlation", printed: "100,000", source: cfg_a2_map, key: metrics.distance_pairs, fmt: "{0:,.0f}"}
+    - {id: rq2.selected, at: "5.2; 6.2", text: "Selected setting: rank of 30; previous setting's rank", printed: "1; 24", source: a2_selection, key: [selected.rank, current.rank], fmt: "{0}; {1}"}
+    - {id: rq2.before, at: "5.2", text: "Setting in use before the selection", printed: "n_neighbors = 30, min_dist = 0.01", source: a2_selection, key: ["current.n_neighbors", "current.min_dist"], fmt: "n_neighbors = {0}, min_dist = {1:.2f}"}
+    - {id: rq2.held.before, at: "5.2", text: "Held-out neighbour overlap: previous setting / selected", printed: "0.176 to 0.250", source: a2_selection, key: [current.holdout_knn_jaccard@10, selected.holdout_knn_jaccard@10], fmt: "{0:.3f} to {1:.3f}"}
+    - {id: rq2.trust, at: "5.2; Table 7", text: "Trustworthiness of the served map (printed '0.956 and 0.946', continuity being rq2.cont)", printed: "0.956", source: a2_metrics, where: {"set": "v2_full", "projection": "frozen_v2", "metric": "trustworthiness@10"}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq2.cont, at: "5.2; Table 7", text: "... continuity", printed: "0.946", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: continuity@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq2.cat.map, at: "5.2; Table 7", text: "Same category among 10 nearest: served map", printed: "69.1%", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: same_label@10/R-cat}, value: mean, fmt: "{0:%1}"}
+    - {id: rq2.cat.space, at: "5.2; Table 7", text: "... embedding space", printed: "70.2%", source: a2_metrics, where: {set: v2_full, projection: original, metric: same_label@10/R-cat}, value: mean, fmt: "{0:%1}"}
+    - {id: rq2.cat.chance, at: "5.2; Table 7", text: "... chance", printed: "10.4%", source: a2_metrics, where: {set: v2_full, projection: original, metric: same_label_chance@10/R-cat}, value: mean, fmt: "{0:%1}"}
+    - {id: rq2.jaccard, at: "5.2; 6.2", text: "Neighbour overlap (Jaccard), served map", printed: "0.286", source: a2_metrics, where: {set: v2_full, projection: frozen_v2, metric: knn_jaccard@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq2.shared, at: "5.2; 6.2", text: "... counted directly: neighbours of 10 shared", printed: "4.2", source: review_summary, key: a2_shared_neighbours.served_map_vs_space.shared_mean, fmt: "{0:.1f}"}
+    - {id: rq2.tsne, at: "5.2", text: "t-SNE neighbour overlap / held-out", printed: "0.341 / 0.308", source: a2_candidates, where: {projection: tsne_p30}, value: [knn_jaccard@10, holdout_knn_jaccard@10], fmt: "{0:.3f} / {1:.3f}"}
+    - {id: rq2.held.umap, at: "5.2; 6.2", text: "UMAP held-out neighbour overlap", printed: "0.250", source: a2_candidates, where: {projection: umap_n10_d0}, value: holdout_knn_jaccard@10, fmt: "{0:.3f}"}
+    - {id: rq2.pacmap, at: "5.2", text: "PaCMAP neighbour overlap", printed: "0.221", source: a2_metrics, where: {set: v2_full, projection: pacmap, metric: knn_jaccard@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq2.pca, at: "5.2", text: "PCA: distance correlation (printed '0.568 / 0.033', neighbour overlap being rq2.pca.jaccard)", printed: "0.568", source: a2_metrics, where: {"set": "v2_full", "projection": "pca", "metric": "distance_spearman"}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq2.pca.jaccard, at: "5.2", text: "... PCA neighbour overlap", printed: "0.033", source: a2_metrics, where: {set: v2_full, projection: pca, metric: knn_jaccard@10}, value: mean, fmt: "{0:.3f}"}
+    - {id: rq2.seed.jaccard, at: "5.2", text: "Five seeds: mean pairwise neighbour overlap (Procrustes)", printed: "0.485 (Procrustes 0.29)", source: a2_seed, where: {set: v2_full, projection: umap_n10_d0}, value: [map_knn_jaccard@10_mean, procrustes_mean], fmt: "{0:.3f} (Procrustes {1:.2f})"}
+    - {id: rq2.seed.shared, at: "5.2; 6.2", text: "... shared neighbours of 10, counted directly", printed: "6.1", source: review_summary, key: a2_shared_neighbours.seed_pairs.shared_mean, fmt: "{0:.1f}"}
+    - {id: rq2.reproduced, at: "5.2", text: "Refit from the released pipeline reproduces the served coordinates (largest difference)", printed: "exactly", source: release_reference, key: ["offline.map.identical", "offline.map.max_abs_difference"], check: "x[0] is True and x[1] == 0", fmt: "{0} / {1}"}
+    - {id: rq2.min.trust, at: "6.2", text: "Trustworthiness and continuity both above", printed: "above 0.94", expr: "min(v['rq2.trust'], v['rq2.cont'])", check: "x[0] > 0.94", fmt: "{0:.3f}"}
+    - {id: rq2.fig2.preselected, at: "Figure 2", text: "Pre-selected decisions around the uploaded notice: dismissed, partly granted (scripts/103, one upload)", printed: "Four of these were dismissed and six partly granted", source: fig2_example, key: [preselected_outcomes.nao_provido, preselected_outcomes.parcialmente_provido], fmt: "{0:W} of these were dismissed and {1:w} partly granted"}
 
-# ------------------------------------------------------------------------------------------------ A3
-- id: a3
-  title: A3 — the chat answers from the supplied cases, with unsupported statements reduced
+# ------------------------------------------------------------------------------------------------ RQ3 judges
+- id: rq3_judges
+  title: "RQ3: validity of the judges (Sections 4.5, 5.3, 6.3; Table 8)"
   claim: >-
-    A grounding-and-quoting strategy, selected by a rule fixed in advance, cut unsupported statements of the chat from about
-    a quarter to under one in twenty on the development sets. On the evaluated set, GPT-5.4 (the judge that agrees best with
-    The author) finds 89% of the claims supported; code-scored answers are all correct and no answer cites a decision it was
-    not given.
+    GPT-5.4 agrees with the author's blind audit on 82% of the audited claims and passes every planted control; Mistral
+    passes most controls but agrees on 61%; the same-family judge is strict, not favourable.
   caveats:
-    - Unsupported statements are reduced, not removed (about 4.5 per open answer by GPT-5.4).
-    - '"Contradicted" is the judges'' label, not a measured share of false statements: The author''s audit did not confirm it at claim level.'
-    - Mistral's levels are an upper bound (lenient on the planted controls and the audit); Gemini is the same family as the system and is reported separately.
-    - The coverage of the reference points costs about 0.10 against the previous strategy.
+    - The audit sample is stratified by the judges' label patterns, so its agreement understates agreement over all claims.
   numbers:
-    - {id: a3.dev.baseline, text: "Development sets: unsupported rate of the baseline (version 2 before Phase 6.1)", source: a3_strategies, where: {candidate: baseline}, value: unsupported_rate, fmt: "{0:.3f}"}
-    - {id: a3.dev.selected, text: "Development sets: unsupported rate of the selected strategy (quoted_full)", source: a3_strategies, where: {candidate: quoted_full}, value: unsupported_rate, fmt: "{0:.3f}"}
-    - {id: a3.dev.diff, text: "Selected − baseline, unsupported rate (95% CI over questions)", source: a3_selection, key: [difference_from_baseline.difference, difference_from_baseline.ci_low, difference_from_baseline.ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a3.dev.coverage, text: "Development sets: coverage of the selected strategy (limit: the baseline's less 0.10)", source: a3_strategies, where: {candidate: quoted_full}, value: coverage, fmt: "{0:.3f}"}
-    - {id: a3.templated, text: "Templated questions correct (Wilson 95%)", source: a3_chatbot, where: {section: templated, group: all, metric: accuracy, rater: code}, value: [note, ci_low, ci_high], fmt: "{0} ({1:.2f} to {2:.2f})"}
-    - {id: a3.abstain, text: "Unanswerable questions declined", source: a3_chatbot, where: {section: unanswerable, group: all, metric: abstention_rate, rater: code}, value: note, fmt: "{0}"}
-    - {id: a3.cited, text: "Process numbers cited in the answers", source: a3_chatbot, where: {section: citations, group: all, metric: process_numbers_cited, rater: code}, value: value, fmt: "{0:,.0f}"}
-    - {id: a3.unknown, text: "... of decisions neither supplied nor named in the question", source: a3_chatbot, where: {section: citations, group: all, metric: process_numbers_unknown, rater: code}, value: value, fmt: "{0:,.0f}"}
-    - {id: a3.claims, text: "Claims of the 36 open answers (GPT-5.4)", source: a3_chatbot, where: {section: faithfulness, group: all, metric: faithfulness, rater: judge_a}, value: n, fmt: "{0:,.0f}"}
-    - {id: a3.gpt.supported, text: "Supported after the control, GPT-5.4", source: a3_chatbot, where: {section: faithfulness, group: all, metric: faithfulness_corrected, rater: judge_a}, value: value, fmt: "{0:.3f}"}
-    - {id: a3.gpt.raw, text: "Supported before the control, GPT-5.4 (95% CI)", source: a3_chatbot, where: {section: faithfulness, group: all, metric: faithfulness, rater: judge_a}, value: [value, ci_low, ci_high], fmt: "{0:.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a3.mistral.supported, text: "Supported after the control, Mistral Medium 3", source: a3_chatbot, where: {section: faithfulness, group: all, metric: faithfulness_corrected, rater: judge_b}, value: value, fmt: "{0:.3f}"}
-    - {id: a3.gemini.supported, text: "Supported after the control, Gemini 3.8 Flash (first runs; separately)", source: a3_chatbot, where: {section: faithfulness, group: all, metric: faithfulness_corrected, rater: judge_gemini}, value: value, fmt: "{0:.3f}"}
-    - {id: a3.gpt.contradicted, text: "Contradicted, GPT-5.4 (judge's label)", source: a3_chatbot, where: {section: faithfulness, group: all, metric: contradiction_rate, rater: judge_a}, value: value, fmt: "{0:.3f}"}
-    - {id: a3.gpt.answers_contradicted.share, text: "Share of open answers with a claim GPT-5.4 calls contradicted", source: a3_chatbot, where: {section: faithfulness, group: all, metric: answers_with_a_contradicted_claim, rater: judge_a}, value: [value, n], fmt: "{0:.3f} of {1:d} answers"}
-    - {id: a3.gpt.answers_contradicted, text: "... as a count", expr: "[round(v['a3.gpt.answers_contradicted.share'][0] * v['a3.gpt.answers_contradicted.share'][1]), v['a3.gpt.answers_contradicted.share'][1]]", fmt: "{0:d} of {1:d}"}
-    - {id: a3.gpt.unsupported_per_answer, text: "Unsupported claims per open answer, GPT-5.4 (claims × (1 − supported after the control) / 36)", expr: "v['a3.claims'] * (1 - v['a3.gpt.supported']) / 36", fmt: "{0:.1f}"}
-    - {id: a3.miss, text: "Retrieval-miss control: re-judged claims supported by the full decision", source: a3_chatbot, where: {section: miss_control, group: all, metric: miss_rate, rater: judge_a (full text)}, value: note, fmt: "{0}"}
-    - {id: a3.coverage, text: "Coverage of the reference points, GPT-5.4 (95% CI)", source: a3_chatbot, where: {section: completeness, group: all, metric: coverage, rater: judge_a}, value: [value, ci_low, ci_high], fmt: "{0:.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a3.latency, text: "Median latency of an open answer (s)", source: a3_chatbot, where: {section: system, group: open, metric: latency_s_median, rater: null}, value: value, fmt: "{0:.1f}"}
-    - {id: a3.cost, text: "Cost of an open answer", source: a3_chatbot, where: {section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
-    - {id: a3.audit.gpt, text: "Author's blind audit: GPT-5.4 agrees on supported / not supported (95% CI)", source: a3_audit, where: {rater: judge_a}, value: [same_supported_or_not, claims, ci_low, ci_high], fmt: "{0:d} of {1:d} ({2:.2f} to {3:.2f})"}
-    - {id: a3.audit.mistral, text: "... Mistral Medium 3", source: a3_audit, where: {rater: judge_b}, value: [same_supported_or_not, claims, ci_low, ci_high], fmt: "{0:d} of {1:d} ({2:.2f} to {3:.2f})"}
-    - {id: a3.audit.gemini, text: "... Gemini 3.8 Flash (first runs only)", source: a3_audit, where: {rater: judge_gemini}, value: [same_supported_or_not, claims, ci_low, ci_high], fmt: "{0:d} of {1:d} ({2:.2f} to {3:.2f})"}
-    - {id: a3.audit.mistral.lenient, text: "Mistral accepts claims the author does not support", source: a3_audit, where: {rater: judge_b}, value: [not_supported_by_hugo_accepted_by_rater, not_supported_by_hugo], fmt: "{0:d} of {1:d}"}
-    - {id: a3.controls.gpt, text: "Planted controls, GPT-5.4: true accepted / false rejected", source: a3_controls, where: {rater: judge_a, controls: all}, value: [true_accepted, true_controls, false_rejected, false_controls], fmt: "{0:d} of {1:d} / {2:d} of {3:d}"}
-    - {id: a3.controls.mistral, text: "Planted controls, Mistral: false claims accepted", source: a3_controls, where: {rater: judge_b, controls: all}, value: [false_accepted, false_controls], fmt: "{0:d} of {1:d}"}
-    - {id: a3.alpha, text: "Claim labels, GPT-5.4 vs Mistral: agreement and Krippendorff's alpha", source: a3_agreement, where: {rater_a: judge_a, rater_b: judge_b, item: "claim label (supported / contradicted / not found)"}, value: [agreement, krippendorff_alpha], fmt: "{0:%0}, alpha {1:.2f}"}
+    - {id: rq3.controls.parts, at: "4.5; 5.3", text: "Planted controls: true / false", printed: "—", source: a3_controls, where: {"rater": "judge_a", "controls": "all"}, value: ["true_controls", "false_controls"], fmt: "{0} true, {1} false"}
+    - {id: rq3.controls, at: "4.5; 5.3", text: "Planted controls: all (true, false)", printed: "106 (55 true, 51 false)", expr: "[v['rq3.controls.parts'][0] + v['rq3.controls.parts'][1], v['rq3.controls.parts'][0], v['rq3.controls.parts'][1]]", fmt: "{0} ({1} true, {2} false)"}
+    - {id: rq3.controls.field, at: "4.5", text: "Field-statement controls: true / false", printed: "—", source: a3_controls, where: {"rater": "judge_a", "controls": "field"}, value: ["true_controls", "false_controls"], fmt: "{0} / {1}"}
+    - {id: rq3.controls.sentence, at: "4.5", text: "Copied-sentence controls: true / false", printed: "—", source: a3_controls, where: {"rater": "judge_a", "controls": "sentence"}, value: ["true_controls", "false_controls"], fmt: "{0} / {1}"}
+    - {id: rq3.controls.true, at: "4.5", text: "True controls: field statements / copied sentences", printed: "23 / 32", expr: "[v['rq3.controls.field'][0], v['rq3.controls.sentence'][0]]", fmt: "{0} / {1}"}
+    - {id: rq3.controls.false, at: "4.5", text: "False controls: another decision's field / changed figure", printed: "20 / 31", expr: "[v['rq3.controls.field'][1], v['rq3.controls.sentence'][1]]", fmt: "{0} / {1}"}
+    - {id: rq3.audit.claims, at: "4.5; 6.5", text: "Claims in the blind audit", printed: "50", source: a3_audit, where: {rater: judge_a}, value: claims, fmt: "{0:d}"}
+    - {id: rq3.audit.gpt, at: "5.3; 6.3", text: "GPT-5.4 agrees with the author, supported or not (share; kappa in rq3.audit.gpt.kappa)", printed: "41 of 50 (82%)", source: a3_audit, where: {"rater": "judge_a"}, value: ["same_supported_or_not", "claims", "same_supported_or_not_share"], fmt: "{0:d} of {1:d} ({2:%0})"}
+    - {id: rq3.audit.gpt.kappa, at: "5.3; 6.3", text: "GPT-5.4 against the author, supported or not: Cohen's kappa", printed: "0.62", source: review_summary, key: "a3_claim_audit_kappa.judge_a.kappa", fmt: "{0:.2f}"}
+    - {id: rq3.audit.gemini, at: "5.3", text: "Same-family judge agrees (of claims)", printed: "23 of 32", source: a3_audit, where: {rater: judge_gemini}, value: [same_supported_or_not, claims, not_supported_by_hugo_accepted_by_rater], fmt: "{0:d} of {1:d}"}
+    - {id: rq3.audit.gemini.lenient, at: "5.3", text: "... claims it accepted that the author rejected", printed: "0", source: a3_audit, where: {rater: judge_gemini}, value: not_supported_by_hugo_accepted_by_rater, fmt: "{0:d}"}
+    - {id: rq3.audit.mistral, at: "5.3; 6.3", text: "Mistral agrees (of claims)", printed: "30 of 49 (61%)", source: a3_audit, where: {rater: judge_b}, value: [same_supported_or_not, claims, same_supported_or_not_share], fmt: "{0:d} of {1:d} ({2:%0})"}
+    - {id: rq3.audit.mistral.kappa, at: "5.3", text: "Mistral against the author, supported or not: Cohen's kappa", printed: "0.20", source: review_summary, key: "a3_claim_audit_kappa.judge_b.kappa", fmt: "{0:.2f}"}
+    - {id: rq3.audit.mistral.errors, at: "6.3", text: "Mistral accepts claims the audit rejected / rejects claims it supported", printed: "seven of 17 / 12 of 32", source: a3_audit, where: {"rater": "judge_b"}, value: ["not_supported_by_hugo_accepted_by_rater", "not_supported_by_hugo", "supported_by_hugo_rejected_by_rater", "supported_by_hugo"], fmt: "{0:w} of {1:d} / {2:d} of {3:d}"}
+    - {id: rq3.mistral.false, at: "5.3", text: "Mistral accepts false controls", printed: "4 of the 51", source: a3_controls, where: {rater: judge_b, controls: all}, value: [false_accepted, false_controls], fmt: "{0:d} of the {1:d}"}
+    - {id: rq3.nli.misjudged, at: "5.3", text: "NLI model: true controls accepted, of; false controls rejected, of", printed: "—", source: a3_controls, where: {"rater": "nli", "controls": "all"}, value: ["true_accepted", "true_controls", "false_rejected", "false_controls"], fmt: "{0:d}/{1:d}, {2:d}/{3:d}"}
+    - {id: rq3.nli.misjudged.n, at: "5.3", text: "... as one count", printed: "18 of the 106", expr: "[(v['rq3.nli.misjudged'][1] - v['rq3.nli.misjudged'][0]) + (v['rq3.nli.misjudged'][3] - v['rq3.nli.misjudged'][2]), v['rq3.nli.misjudged'][1] + v['rq3.nli.misjudged'][3]]", fmt: "{0:d} of the {1:d}"}
+    - {id: rq3.nli.kappa, at: "5.3", text: "NLI model against the author, supported or not: Cohen's kappa", printed: "0.15", source: review_summary, key: "a3_claim_audit_kappa.nli.kappa", fmt: "{0:.2f}"}
+    - {id: rq3.nli.threshold, at: "4.5", text: "NLI probability threshold", printed: "0.5", source: cfg_a3_chatbot, key: faithfulness.nli_threshold, fmt: "{0}"}
 
-# ------------------------------------------------------------------------------------------------ A5
-- id: a5
-  title: A5 — a larger context does not make the chat better
+# ------------------------------------------------------------------------------------------------ RQ3 chat
+- id: rq3_chat
+  title: "RQ3: chat faithfulness and context size (Sections 4.6, 5.3, 6.3; Tables 9-11; Figure 4)"
   claim: >-
-    More than 10 decisions in the context makes the chat slower and dearer and gives more unsupported statements per answer,
-    with nothing gained on known answers; summarising the cases does not change that. A5 does not argue 10 against 5.
+    The reference judge finds 79% of claims supported by the retrieved passages and 89% after the check against the full
+    decisions; code-checked answers are all correct. More decisions in the context lengthen answers and add unsupported
+    claims without changing the supported share detectably.
   caveats:
-    - 11 or 12 open questions per setting, one answer each; only the trends in cost, latency and unsupported claims per answer are clear. The supported share at 30 is within noise of 10.
-    - Completeness is not reported for A5 (DECISIONS 2026-10-18).
+    - The correction to 89% rests on GPT-5.4's own reading of the full text, which was not audited.
+    - Completeness by context size is not reported.
   numbers:
-    - {id: a5.unsup.k10, text: "Unsupported claims per open answer, GPT-5.4, k = 10", source: a5_context, where: {setting: k10, section: faithfulness, group: all, metric: unsupported_claims_per_answer, rater: judge_a}, value: value, fmt: "{0:.1f}"}
-    - {id: a5.unsup.k20, text: "... k = 20", source: a5_context, where: {setting: k20, section: faithfulness, group: all, metric: unsupported_claims_per_answer, rater: judge_a}, value: value, fmt: "{0:.1f}"}
-    - {id: a5.unsup.k30, text: "... k = 30", source: a5_context, where: {setting: k30, section: faithfulness, group: all, metric: unsupported_claims_per_answer, rater: judge_a}, value: value, fmt: "{0:.1f}"}
-    - {id: a5.unsup.h30, text: "... summary, k = 30", source: a5_context, where: {setting: h30, section: faithfulness, group: all, metric: unsupported_claims_per_answer, rater: judge_a}, value: value, fmt: "{0:.1f}"}
-    - {id: a5.unsup.k5, text: "... k = 5", source: a5_context, where: {setting: k5, section: faithfulness, group: all, metric: unsupported_claims_per_answer, rater: judge_a}, value: value, fmt: "{0:.1f}"}
-    - {id: a5.supp.k10, text: "Supported after the control, GPT-5.4, k = 10", source: a5_context, where: {setting: k10, section: faithfulness, group: all, metric: faithfulness_corrected, rater: judge_a}, value: value, fmt: "{0:.3f}"}
-    - {id: a5.supp.k30, text: "Supported after the control, GPT-5.4, k = 30 (95% CI)", source: a5_context, where: {setting: k30, section: faithfulness, group: all, metric: faithfulness_corrected_ci, rater: judge_a}, value: [value, ci_low, ci_high], fmt: "{0:.3f} ({1:.2f} to {2:.2f})"}
-    - {id: a5.paired.k30, text: "Paired difference k = 30 − k = 10, supported after the control, GPT-5.4 (95% CI)", source: a5_paired, where: {setting: k30, rater: judge_a}, value: [difference, ci_low, ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
-    - {id: a5.cost.k10, text: "Cost of an open answer, k = 10", source: a5_context, where: {setting: k10, section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
-    - {id: a5.cost.k20, text: "... k = 20", source: a5_context, where: {setting: k20, section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
-    - {id: a5.cost.k30, text: "... k = 30", source: a5_context, where: {setting: k30, section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
-    - {id: a5.cost.h30, text: "... summary, k = 30", source: a5_context, where: {setting: h30, section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
-    - {id: a5.lat.k10, text: "Median latency of an open answer (s), k = 10", source: a5_context, where: {setting: k10, section: system, group: open, metric: latency_s_median, rater: null}, value: value, fmt: "{0:.0f}"}
-    - {id: a5.lat.k20, text: "... k = 20", source: a5_context, where: {setting: k20, section: system, group: open, metric: latency_s_median, rater: null}, value: value, fmt: "{0:.0f}"}
-    - {id: a5.lat.k30, text: "... k = 30", source: a5_context, where: {setting: k30, section: system, group: open, metric: latency_s_median, rater: null}, value: value, fmt: "{0:.0f}"}
-    - {id: a5.prompt.k30, text: "Median prompt (tokens), k = 30", source: a5_context, where: {setting: k30, section: system, group: open, metric: prompt_tokens_median, rater: null}, value: value, fmt: "{0:,.0f}"}
-    - {id: a5.prompt.h30, text: "Median prompt (tokens), summary, k = 30", source: a5_context, where: {setting: h30, section: system, group: open, metric: prompt_tokens_median, rater: null}, value: value, fmt: "{0:,.0f}"}
-    - {id: a5.templated, text: "Templated answers correct at k = 30", source: a5_context, where: {setting: k30, section: templated, group: all, metric: accuracy, rater: code}, value: note, fmt: "{0}"}
-    - {id: a5.unknown, text: "Process numbers cited at all sizes that are unknown", source: a5_context, where: {section: citations, group: all, metric: process_numbers_unknown, rater: code}, agg: sum, value: value, fmt: "{0:,.0f}"}
-    - {id: a5.cited, text: "Process numbers cited at all sizes", source: a5_context, where: {section: citations, group: all, metric: process_numbers_cited, rater: code}, agg: sum, value: value, fmt: "{0:,.0f}"}
+    - {id: rq3.sets, at: "4.6", text: "Test case sets of ten decisions", printed: "6", source: review_summary, key: "a5_summary_mode.case_sets", fmt: "{0}"}
+    - {id: rq3.questions, at: "4.6", text: "Test questions: all / templated / unanswerable / open", printed: "42 / 24 / 6 / 12", source: a3_questions_freeze, key: [questions, by_type.templated, by_type.unanswerable, by_type.open], fmt: "{0} / {1} / {2} / {3}"}
+    - {id: rq3.spot, at: "4.6", text: "Share of questions the author checked before freezing", printed: "20%", source: cfg_a3_chatbot, key: questions.spot_check_share, fmt: "{0:%0}"}
+    - {id: rq3.answers, at: "4.6; Table 9", text: "Answers (open questions three times, others once)", printed: "66", source: a3_chatbot, where: {section: citations, group: all, metric: process_numbers_cited, rater: code}, value: n, fmt: "{0:d}"}
+    - {id: rq3.passages, at: "4.6", text: "Evidence passages: words, overlap, top passages, maximum", printed: "150, 30, 4, 6", source: cfg_a3_chatbot, key: [faithfulness.passage_words, faithfulness.passage_overlap_words, faithfulness.top_passages, faithfulness.max_passages], fmt: "{0}, {1}, {2}, {3}"}
+    - {id: rq3.prompt, at: "4.6; Table 9", text: "Median prompt of an answer, tokens (printed 'about 49,000 (48,968)')", printed: "48,968", source: a5_context, where: {"setting": "k10", "section": "system", "group": "all", "metric": "prompt_tokens_median", "rater": null}, value: value, fmt: "{0:,.0f}"}
+    - {id: rq3.prompt.about, at: "4.6", text: "... rounded", printed: "about 49,000", expr: "round(v['rq3.prompt'], -3)", fmt: "about {0:,.0f}"}
+    - {id: rq3.miss.share, at: "4.6", text: "Retrieval-miss control: share of not-found claims re-judged", printed: "20%", source: cfg_a3_chatbot, key: faithfulness.miss_control.share, fmt: "{0:%0}"}
+    - {id: rq3.dev.baseline, at: "5.3", text: "Development: unsupported rate, chat as first deployed", printed: "0.249", source: a3_strategies, where: {candidate: baseline}, value: unsupported_rate, fmt: "{0:.3f}"}
+    - {id: rq3.dev.grounded, at: "5.3", text: "... grounding rules alone", printed: "0.129", source: a3_strategies, where: {candidate: grounded}, value: unsupported_rate, fmt: "{0:.3f}"}
+    - {id: rq3.dev.selected, at: "5.3; 6.3", text: "... selected strategy", printed: "0.042", source: a3_strategies, where: {candidate: quoted_full}, value: unsupported_rate, fmt: "{0:.3f}"}
+    - {id: rq3.dev.coverage, at: "5.3", text: "Coverage of reference points: baseline (printed '0.608 to 0.527', the selected strategy's being rq3.dev.coverage.sel)", printed: "0.608", source: a3_strategies, where: {"candidate": "baseline"}, value: coverage, fmt: "{0:.3f}"}
+    - {id: rq3.dev.coverage.sel, at: "5.3", text: "... selected", printed: "0.527", source: a3_strategies, where: {candidate: quoted_full}, value: coverage, fmt: "{0:.3f}"}
+    - {id: rq3.dev.latency.base, at: "5.3", text: "Median open-answer latency, baseline (s)", printed: "—", source: a3_strategies, where: {candidate: baseline}, value: latency_s_median_open, fmt: "{0:.1f}"}
+    - {id: rq3.dev.latency.sel, at: "5.3", text: "... selected (s)", printed: "—", source: a3_strategies, where: {candidate: quoted_full}, value: latency_s_median_open, fmt: "{0:.1f}"}
+    - {id: rq3.dev.latency, at: "5.3", text: "Seconds added to the median open answer", printed: "about 6 s", expr: "v['rq3.dev.latency.sel'] - v['rq3.dev.latency.base']", fmt: "about {0:.0f} s"}
+    - {id: rq3.dev.strategies, at: "4.6", text: "Strategies compared (including the original chat)", printed: "6", source: a3_strategies, where: {}, agg: count, value: candidate, fmt: "{0:d}"}
+    - {id: rq3.dev.set.size, at: "4.6", text: "Decisions per case set", printed: "—", source: cfg_a3_chatbot, key: case_sets.size, fmt: "{0}"}
+    - {id: rq3.dev.sets, at: "4.6", text: "Development case sets", printed: "3", source: a3_selection, key: "len:development_sets", fmt: "{0}"}
+    - {id: rq3.dev.decisions, at: "4.6", text: "Decisions of the development case sets", printed: "30", expr: "v['rq3.dev.sets'] * v['rq3.dev.set.size']", fmt: "{0}"}
+    - {id: rq3.dev.questions, at: "4.6", text: "Development questions", printed: "47", source: a3_dev_questions, key: "summary.questions", fmt: "{0}"}
+    - {id: rq3.dev.rule, at: "4.6", text: "Coverage drop allowed by the rule", printed: "0.10", source: a3_selection, key: rule.constraints.coverage_drop_max, fmt: "{0:.2f}"}
+    - {id: rq3.templated, at: "5.3; Table 9", text: "Templated answers correct (Wilson 95% CI)", printed: "24 of 24 (0.86 to 1.00)", source: a3_chatbot, where: {section: templated, group: all, metric: accuracy, rater: code}, value: [n, ci_low, ci_high], fmt: "{0:d} of {0:d} ({1:.2f} to {2:.2f})"}
+    - {id: rq3.abstain, at: "5.3; Table 9", text: "Abstentions (Wilson 95% CI)", printed: "6 of 6 (0.61 to 1.00)", source: a3_chatbot, where: {section: unanswerable, group: all, metric: abstention_rate, rater: code}, value: [n, ci_low, ci_high], fmt: "{0:d} of {0:d} ({1:.2f} to {2:.2f})"}
+    - {id: rq3.cited, at: "5.3; Table 9", text: "Proceeding numbers cited (printed '493 / 0', those outside the supplied cases being rq3.unknown)", printed: "493", source: a3_chatbot, where: {"section": "citations", "group": "all", "metric": "process_numbers_cited", "rater": "code"}, value: value, fmt: "{0:,.0f}"}
+    - {id: rq3.unknown, at: "5.3; Table 9", text: "... outside the supplied cases", printed: "0", source: a3_chatbot, where: {section: citations, group: all, metric: process_numbers_unknown, rater: code}, value: value, fmt: "{0:,.0f}"}
+    - {id: rq3.gpt.raw, at: "Abstract; 5.3; 6.3; 8; Table 10", text: "GPT-5.4: supported from passages (claims)", printed: "79.4% of 1,463", source: a3_chatbot, where: {section: faithfulness, group: all, metric: faithfulness, rater: judge_a}, value: [value, n], fmt: "{0:%1} of {1:,.0f}"}
+    - {id: rq3.gpt.raw.abstract, at: "Abstract", text: "... as the abstract rounds it", printed: "79%", expr: "v['rq3.gpt.raw'][0]", fmt: "{0:%0}"}
+    - {id: rq3.miss, at: "5.3", text: "Not-found claims re-judged against the full decisions / supported", printed: "61 / 33", source: review_chat, where: {setting: phase6, judge: judge_a}, value: [re_judged, re_judged_supported], fmt: "{0:d} / {1:d}"}
+    - {id: rq3.gpt.corrected, at: "Abstract; 5.3; 6.3; 8; Table 10", text: "GPT-5.4: claims supported after the check against the full decisions (pooled over claims)", printed: "88.9%", source: a3_chatbot, where: {"section": "faithfulness", "group": "all", "metric": "faithfulness_corrected", "rater": "judge_a"}, value: value, fmt: "{0:%1}"}
+    - {id: rq3.gpt.corrected.abstract, at: "Abstract", text: "... as the abstract rounds it", printed: "89%", expr: "v['rq3.gpt.corrected']", fmt: "{0:%0}"}
+    - {id: rq3.gpt.ci, at: "Abstract; 5.3; 6.3; 8; Table 10", text: "... 95% CI, bootstrap over questions (scripts/100)", printed: "86% to 92%", source: review_chat, where: {"setting": "phase6", "judge": "judge_a"}, value: ["ci_low", "ci_high"], fmt: "{0:%0} to {1:%0}"}
+    - {id: rq3.gpt.claims, at: "5.3; 6.3", text: "Claims and answers judged by GPT-5.4", printed: "—", source: review_chat, where: {"setting": "phase6", "judge": "judge_a"}, value: ["claims", "answers"], fmt: "{0:,.0f} claims, {1} answers"}
+    - {id: rq3.gpt.unsupported, at: "5.3; 6.3", text: "Unsupported claims per answer, GPT-5.4 (unsupported share × claims per answer)", printed: "about 4.5", expr: "(1 - v['rq3.gpt.corrected']) * v['rq3.gpt.claims'][0] / v['rq3.gpt.claims'][1]", fmt: "about {0:.1f}"}
+    - {id: rq3.claims.per.answer, at: "5.3; 6.3", text: "Claims per open answer (36 answers)", printed: "41", expr: "v['rq3.gpt.claims'][0] / v['rq3.gpt.claims'][1]", fmt: "{0:.0f}"}
+    - {id: rq3.v25.supported, at: "5.3", text: "Earlier chat (grounding rules, no quotations), GPT-5.4: supported after the correction", printed: "80.6%", source: a3_chatbot_v25, where: {section: faithfulness, group: all, metric: faithfulness_corrected, rater: judge_a}, value: [value, n], fmt: "{0:%1}"}
+    - {id: rq3.v25.answers, at: "5.3", text: "... answers judged", printed: "—", source: a3_chatbot_v25, where: {section: faithfulness, group: all, metric: hallucination_rate, rater: judge_a}, value: n, fmt: "{0}"}
+    - {id: rq3.v25.unsupported, at: "5.3", text: "... unsupported claims per answer (unsupported share × claims per answer)", printed: "7.6", expr: "(1 - v['rq3.v25.supported'][0]) * v['rq3.v25.supported'][1] / v['rq3.v25.answers']", fmt: "{0:.1f}"}
+    - {id: rq3.v25.coverage, at: "5.3", text: "Coverage of the reference points, GPT-5.4: earlier chat against the evaluated one", printed: "0.73", source: a3_chatbot_v25, where: {section: completeness, group: all, metric: coverage, rater: judge_a}, value: value, fmt: "{0:.2f}"}
+    - {id: rq3.v26.coverage, at: "5.3", text: "... the evaluated chat", printed: "0.67", source: a3_chatbot, where: {section: completeness, group: all, metric: coverage, rater: judge_a}, value: value, fmt: "{0:.2f}"}
+    - {id: rq3.test.rate, at: "6.3", text: "Mistral Medium 3: claims supported after the check (pooled)", printed: "—", source: a3_chatbot, where: {"section": "faithfulness", "group": "all", "metric": "faithfulness_corrected", "rater": "judge_b"}, value: value, fmt: "{0:.3f}"}
+    - {id: rq3.test.rate.mean, at: "6.3", text: "Test-set unsupported rate, mean of the two cross-family judges", printed: "0.084", expr: "1 - (v['rq3.test.rate'] + v['rq3.gpt.corrected']) / 2", fmt: "{0:.3f}"}
+    - {id: rq3.test.rate.gpt, at: "6.3", text: "Test-set unsupported rate, GPT-5.4 alone", printed: "0.111", expr: "1 - v['rq3.gpt.corrected']", fmt: "{0:.3f}"}
+    - {id: rq3.latency, at: "Table 9", text: "Median latency of an open answer (printed '30.3 s / $0.066', the cost being rq3.cost)", printed: "30.3 s", source: a3_chatbot, where: {"section": "system", "group": "open", "metric": "latency_s_median", "rater": null}, value: value, fmt: "{0:.1f} s"}
+    - {id: rq3.cost, at: "Table 9", text: "... cost", printed: "$0.066", source: a3_chatbot, where: {section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
+    - {id: rq3.ctx.claims.k10, at: "5.3", text: "Claims per open answer, k = 10 (printed '39 to 94', k = 30 being rq3.ctx.claims.k30)", printed: "39", source: a5_context, where: {"setting": "k10", "section": "faithfulness", "group": "all", "metric": "claims_per_answer", "rater": null}, value: value, fmt: "{0:.0f}"}
+    - {id: rq3.ctx.claims.k30, at: "5.3", text: "... k = 30", printed: "94", source: a5_context, where: {setting: k30, section: faithfulness, group: all, metric: claims_per_answer, rater: null}, value: value, fmt: "{0:.0f}"}
+    - {id: rq3.ctx.unsup.k10, at: "5.3", text: "Unsupported claims per answer, k = 10 (95% CI)", printed: "4.4 (95% CI 2.4 to 7.0)", source: a5_context, where: {setting: k10, section: faithfulness, group: all, metric: unsupported_claims_per_answer, rater: judge_a}, value: [value, ci_low, ci_high], fmt: "{0:.1f} (95% CI {1:.1f} to {2:.1f})"}
+    - {id: rq3.ctx.unsup.k30, at: "5.3", text: "Unsupported claims per open answer, k = 30", printed: "13.6", source: a5_context, where: {"setting": "k30", "section": "faithfulness", "group": "all", "metric": "unsupported_claims_per_answer", "rater": "judge_a"}, value: value, fmt: "{0:.1f}"}
+    - {id: rq3.ctx.unsup.k30.ci, at: "5.3", text: "... 95% CI, bootstrap over questions (scripts/100)", printed: "7.2 to 21.9", source: review_chat, where: {"setting": "k30", "judge": "judge_a"}, value: ["unsupported_low", "unsupported_high"], fmt: "{0:.1f} to {1:.1f}"}
+    - {id: rq3.paired.k5, at: "5.3", text: "Paired difference from k = 10, supported share: k = 5", printed: "+0.001 (−0.061 to 0.058)", source: a5_paired, where: {setting: k5, rater: judge_a}, value: [difference, ci_low, ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
+    - {id: rq3.paired.k20, at: "5.3", text: "... k = 20", printed: "−0.032 (−0.060 to 0.006)", source: a5_paired, where: {setting: k20, rater: judge_a}, value: [difference, ci_low, ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
+    - {id: rq3.paired.k30, at: "5.3", text: "... k = 30", printed: "−0.040 (−0.104 to 0.015)", source: a5_paired, where: {setting: k30, rater: judge_a}, value: [difference, ci_low, ci_high], fmt: "{0:+.3f} ({1:.3f} to {2:.3f})"}
+    - {id: rq3.summary.cost, at: "5.3; Table 11 note", text: "Summary mode: one-off cost of summarising a case set", printed: "about $0.33", source: review_summary, key: a5_summary_mode.one_off_usd_per_case_set, fmt: "about {0:usd2}"}
+    - {id: rq3.summary.answers, at: "Table 11 note", text: "... open answers that include it", printed: "one of the 12", source: review_summary, key: ["a5_summary_mode.open_answers_including_it", "a5_summary_mode.open_answers"], fmt: "{0:w} of the {1}"}
+    - {id: rq3.summary.halved, at: "5.3", text: "Open-answer cost in summary mode, k = 30", printed: "—", source: a5_context, where: {"setting": "h30", "section": "system", "group": "open", "metric": "cost_usd_per_answer", "rater": null}, value: value, fmt: "{0:usd}"}
+    - {id: rq3.k30.cost, at: "Table 11", text: "Open-answer cost, k = 30", printed: "$0.159", source: a5_context, where: {setting: k30, section: system, group: open, metric: cost_usd_per_answer, rater: null}, value: value, fmt: "{0:usd}"}
+    - {id: rq3.summary.ratio, at: "5.3", text: "Summary mode halves the open-answer cost at k = 30 (summary / full text)", printed: "halved", expr: "v['rq3.summary.halved'] / v['rq3.k30.cost']", check: "0.45 <= x[0] <= 0.55", fmt: "{0:.2f}"}
+    - {id: rq3.price.in, at: "Table 11 note", text: "Price per million input / output tokens (assistant's model)", printed: "US$0.75 / US$3.75", source: cfg_prices, key: ["prices.gemini-3.7-flash.input", "prices.gemini-3.7-flash.output"], fmt: "US{0:usd2} / US{1:usd2}"}
 
-# ------------------------------------------------------------------------------------------------ A4
-- id: a4
-  title: A4 — fact controls cut invented case facts in the drafts
+# ------------------------------------------------------------------------------------------------ RQ4
+- id: rq4
+  title: "RQ4: drafting ablation and fact controls (Sections 4.7, 5.4, 6.4; Tables 12-13; Figure 5)"
   claim: >-
-    Version 2 before the fact controls (v2.6) asserted about three to four case facts per draft that the notice does not
-    state, many carried over from the precedents; the controls of v2.7 cut them by about 90% with fidelity up and legal
-    accuracy held. The cost is argument recall.
+    Drafts given precedents asserted a false premise borrowed from them (the past-offences claim) in about two-thirds of
+    cases; the three fact controls cut the passages flagged as invented by 56%, and the audited estimate by 88%.
   caveats:
-    - Absolute draft quality is not claimed: the judges agree on the order of drafts, not on levels, and no human rated the drafts.
-    - The invented-fact estimate rests on the author's blind audits of 50 passages per version; its range uses the Wilson bounds.
-    - 15 notices; differences that are not significant are inconclusive. Lost drafts (recitation blocks) are counted apart.
+    - The judges disagree on levels and on the direction of the controls' effect; the effect is read from the audited counts.
+    - Accepted arguments follow the author's re-check of 2026-12-29 (N01 and N14 have none; config `evaluation_corrections`).
+    - The drafts were written from the notices as frozen; omissions the re-check found in five notices are not corrected.
   numbers:
-    - {id: a4.inv.v26, text: "Invented case facts per draft, v2.6 (mean over notices)", source: a4_versions, where: {metric: estimated_invented}, value: mean_a, fmt: "{0:.1f}"}
-    - {id: a4.inv.v27, text: "Invented case facts per draft, v2.7", source: a4_versions, where: {metric: estimated_invented}, value: [mean_b, wilcoxon_p], fmt: "{0:.1f} (Wilcoxon p {1:p})"}
-    - {id: a4.inv.full.v26, text: "Full pipeline, v2.6: invented per draft (range)", source: a4_v26_invented, where: {mode: full}, value: [estimated_invented, low, high], fmt: "{0:.2f} ({1:.2f} to {2:.2f})"}
-    - {id: a4.inv.full.v27, text: "Full pipeline, v2.7: invented per draft (range)", source: a4_v27_invented, where: {mode: full}, value: [estimated_invented, low, high], fmt: "{0:.2f} ({1:.2f} to {2:.2f})"}
-    - {id: a4.audit.v26, text: "v2.6 audit: passages the classifier called invented that the author found invented", source: a4_v26_audit, where: {kind: invented}, value: [invented, assertion, procedural, in_notice], fmt: "{0:d} of 13 (others: {1:d} assertion, {2:d} procedural, {3:d} in the notice)"}
-    - {id: a4.audit.v27, text: "v2.7 audit: the same", source: a4_v27_audit, where: {kind: invented}, value: [invented, assertion, procedural, in_notice], fmt: "{0:d} of 13 (others: {1:d} assertion, {2:d} procedural, {3:d} in the notice)"}
-    - {id: a4.past.full, text: "v2.6 full pipeline: share of drafts with the past-offences claim", source: a4_v26_invented, where: {mode: full}, value: past_offences_claim_share, fmt: "{0:%0}"}
-    - {id: a4.past.noprec, text: "v2.6 without precedents: the same share", source: a4_v26_invented, where: {mode: no_precedents}, value: past_offences_claim_share, fmt: "{0:%0}"}
-    - {id: a4.fid.gpt, text: "Fidelity to facts, GPT-5.4: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: judge_a_fidelity_to_facts}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p {2:p})"}
-    - {id: a4.fid.gemini, text: "Fidelity to facts, Gemini 3.8 Flash: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: judge_gemini_fidelity_to_facts}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p {2:p})"}
-    - {id: a4.legal, text: "Legal accuracy, GPT-5.4: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: judge_a_legal_accuracy}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p = {2:p})"}
-    - {id: a4.persuasive, text: "Persuasiveness, GPT-5.4: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: judge_a_persuasiveness}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p = {2:p})"}
-    - {id: a4.recall, text: "Argument recall: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: recall}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p = {2:p})"}
-    - {id: a4.precedents, text: "Use of precedents: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: judge_a_use_of_precedents}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p = {2:p})"}
-    - {id: a4.structure, text: "Structure: v2.6 → v2.7 (p)", source: a4_versions, where: {metric: judge_a_structure}, value: [mean_a, mean_b, wilcoxon_p], fmt: "{0:.2f} → {1:.2f} (p = {2:p})"}
-    - {id: a4.cost, text: "Cost per draft: v2.6 → v2.7", source: a4_versions, where: {metric: cost_usd}, value: [mean_a, mean_b], fmt: "{0:usd2} → {1:usd2}"}
-    - {id: a4.lost.v26, text: "Drafts lost (recitation blocks), v2.6", source: a4_v26_scores, where: {}, agg: sum, value: lost, fmt: "{0:d} of 225"}
-    - {id: a4.lost.v27, text: "Drafts lost (recitation blocks), v2.7", source: a4_v27_scores, where: {}, agg: sum, value: lost, fmt: "{0:d} of 225"}
-    - {id: a4.graded.v26, text: "Statute articles graded (found, in range, beyond the act), v2.6 written drafts", source: a4_v26_scores, where: {lost: false}, agg: sum, value: [statute_found, statute_in_range, statute_beyond], fmt: "{0:,.0f} + {1:d} + {2:d}"}
-    - {id: a4.beyond.v26, text: "... beyond the act's last article, of all graded, v2.6", expr: "[v['a4.graded.v26'][2], sum(v['a4.graded.v26'])]", fmt: "{0:d} of {1:,.0f}"}
-    - {id: a4.graded.v27, text: "Statute articles graded (found, in range, beyond the act), v2.7 written drafts", source: a4_v27_scores, where: {lost: false}, agg: sum, value: [statute_found, statute_in_range, statute_beyond], fmt: "{0:,.0f} + {1:d} + {2:d}"}
-    - {id: a4.beyond.v27, text: "... beyond the act's last article, of all graded, v2.7", expr: "[v['a4.graded.v27'][2], sum(v['a4.graded.v27'])]", fmt: "{0:d} of {1:,.0f}"}
-    - {id: a4.supplied.v27, text: "Precedent citations resolving to a supplied precedent, v2.7 (of all precedent citations)", source: a4_v27_scores, where: {lost: false}, agg: sum, value: [cited_supplied, n_citations], fmt: "{0:,.0f} of {1:,.0f}"}
-    - {id: a4.abl.noprec, text: "Ablation, v2.6: use of precedents without precedents / full (Friedman p)", source: a4_v26_ablation, where: {metric: judge_a_use_of_precedents, analysis: main}, value: [mean_no_precedents, mean_full, friedman_p], fmt: "{0:.2f} / {1:.2f} (p {2:p})"}
-    - {id: a4.abl.rubric, text: "Ablation, v2.6: rubric mean without precedents / full (Friedman p)", source: a4_v26_ablation, where: {metric: judge_a_rubric_mean, analysis: main}, value: [mean_no_precedents, mean_full, friedman_p], fmt: "{0:.2f} / {1:.2f} (p = {2:p})"}
-    - {id: a4.abl.template, text: "Ablation, v2.6: template coverage without the template / full", source: a4_v26_ablation, where: {metric: template_coverage, analysis: main}, value: [mean_no_template, mean_full], fmt: "{0:.2f} / {1:.2f}"}
-    - {id: a4.abl.recall, text: "Ablation, v2.6: argument recall, Friedman p", source: a4_v26_ablation, where: {metric: recall, analysis: main}, value: friedman_p, fmt: "p = {0:p}"}
-    - {id: a4.judges.alpha, text: "Rubric judges, v2.7: ordinal alpha GPT-5.4 vs Mistral, legal accuracy", source: a4_v27_agreement, where: {criterion: legal_accuracy}, value: alpha_ordinal, fmt: "{0:.2f}"}
-    - {id: a4.judges.means, text: "Rubric mean, v2.7: GPT-5.4 / Mistral / Gemini", source: a4_v27_agreement, where: {criterion: rubric_mean}, value: [mean_gpt, mean_mistral, mean_gemini], fmt: "{0:.2f} / {1:.2f} / {2:.2f}"}
-    - {id: a4.dev.baseline, text: "Improvement round (development notices): invented per draft, baseline / all three controls", source: a4_dev_arms, where: {arm: baseline}, value: invented_estimate, fmt: "{0:.1f}"}
-    - {id: a4.dev.all, text: "... all three controls (the arm selected)", source: a4_dev_arms, where: {selected: true}, value: [arm, invented_estimate, recall], fmt: "{1:.1f} (arm '{0}'; recall {2:.2f})"}
+    - {id: rq4.notices, at: "4.7", text: "Test notices", printed: "15", source: a4_versions, where: {metric: recall}, value: notices, fmt: "{0:d}"}
+    - {id: rq4.drafts, at: "4.7; 5.4", text: "Drafts per run of the design", printed: "225", source: a4_v26_scores, where: {}, agg: count, value: notice_id, fmt: "{0:d}"}
+    - {id: rq4.accepted.notices, at: "4.7; Table 12; Table 13", text: "Notices with an accepted argument, of the 10 granted or partly granted (printed '7 of the 10')", printed: "7", source: a4_versions, where: {"metric": "accepted_raised"}, value: notices, fmt: "{0:d}"}
+    - {id: rq4.final.omissions, at: "4.7", text: "Final check: notices that omitted details the decision records", printed: "five", source: cfg_a4, key: "len:notice_findings_not_corrected.omitted_details", fmt: "{0:w}"}
+    - {id: rq4.final.placeholder, at: "4.7", text: "... notices that kept a placeholder for the insurer's name", printed: "one", source: cfg_a4, key: "len:notice_findings_not_corrected.placeholder_kept", fmt: "{0:w}"}
+    - {id: rq4.final.no.accepted, at: "4.7", text: "... notices given an accepted argument that proved to have none", printed: "two", source: cfg_a4, key: "count_empty:evaluation_corrections.accepted", fmt: "{0:w}"}
+    - {id: rq4.rule, at: "4.7", text: "Recall drop allowed by the selection rule of the controls", printed: "0.10", source: cfg_a4, key: improvement.selection.max_recall_drop, fmt: "{0:.2f}"}
+    - {id: rq4.audit.passages.parts, at: "4.7; 6.5", text: "Passages of the v2.6 blind audit by class: invented, assertion, procedural, in the notice", printed: "—", source: a4_v26_audit, where: {}, agg: sum, value: ["invented", "assertion", "procedural", "in_notice"], fmt: "{0:.0f}+{1:.0f}+{2:.0f}+{3:.0f}"}
+    - {id: rq4.audit.passages, at: "4.7; 6.5", text: "Passages in each blind audit", printed: "50", expr: "sum(v['rq4.audit.passages.parts'])", fmt: "{0:.0f}"}
+    - {id: rq4.acts, at: "4.7", text: "Acts in the statute lookup", printed: "31", source: a4_statutes, key: "len:acts", fmt: "{0}"}
+    - {id: rq4.precedents.score, at: "5.4", text: "Use of precedents without precedents / full", printed: "1.00 against 2.40", source: a4_v26_ablation, where: {metric: judge_a_use_of_precedents, analysis: main}, value: [mean_no_precedents, mean_full], fmt: "{0:.2f} against {1:.2f}"}
+    - {id: rq4.rubric, at: "5.4", text: "Rubric mean without precedents / full", printed: "2.39 against 2.76", source: a4_v26_ablation, where: {metric: judge_a_rubric_mean, analysis: main}, value: [mean_no_precedents, mean_full], fmt: "{0:.2f} against {1:.2f}"}
+    - {id: rq4.template, at: "5.4", text: "Template coverage full → without the template", printed: "0.94 to 0.48", source: a4_v26_ablation, where: {metric: template_coverage, analysis: main}, value: [mean_full, mean_no_template], fmt: "{0:.2f} to {1:.2f}"}
+    - {id: rq4.single.recall, at: "5.4", text: "Argument recall, single prompt / full (lost drafts as zero)", printed: "0.44 against 0.52", source: a4_v26_ablation, where: {metric: recall, analysis: main}, value: [mean_single_prompt, mean_full], fmt: "{0:.2f} against {1:.2f}"}
+    - {id: rq4.single.recall.written, at: "5.4; 6.4", text: "Argument recall of the single prompt on written drafts only (printed '0.53, the same as for the full pipeline'; the full pipeline's is 0.52)", printed: "0.53", source: a4_v26_ablation, where: {"metric": "recall", "analysis": "sensitivity_complete_only"}, value: mean_single_prompt, fmt: "{0:.2f}"}
+    - {id: rq4.est.min, at: "5.4", text: "Estimated invented facts per draft, lowest mode", printed: "2.5", source: a4_v26_invented, where: {}, agg: min, value: estimated_invented, fmt: "{0:.1f}"}
+    - {id: rq4.est.max, at: "5.4", text: "... highest mode", printed: "3.7", source: a4_v26_invented, where: {}, agg: max, value: estimated_invented, fmt: "{0:.1f}"}
+    - {id: rq4.raw.friedman, at: "5.4; Table 12", text: "Passages classified as invented: Friedman p (notices with drafts in every condition)", printed: "p = 0.002 on the 13 notices", source: review_summary, key: [a4.ablation_raw_invented_v2.6.friedman_p, a4.ablation_raw_invented_v2.6.notices], fmt: "p = {0:.3f} on the {1} notices"}
+    - {id: rq4.raw.single.diff, at: "5.4", text: "Single prompt − full, passages per draft, and Holm p", printed: "—", source: review_summary, key: [a4.ablation_raw_invented_v2.6.difference_to_full.single_prompt.0, a4.ablation_raw_invented_v2.6.difference_to_full.single_prompt.1], fmt: "{0:+.3f} ({1:.4f})"}
+    - {id: rq4.raw.single, at: "5.4", text: "Single prompt: fewer invented passages per draft than the full pipeline (Holm p)", printed: "2.0 fewer (Holm p = 0.014)", expr: "[-v['rq4.raw.single.diff'][0], v['rq4.raw.single.diff'][1]]", fmt: "{0:.1f} fewer (Holm p = {1:.3f})"}
+    - {id: rq4.raw.noprec.diff, at: "5.4", text: "No precedents − full, passages per draft, and Holm p", printed: "—", source: review_summary, key: [a4.ablation_raw_invented_v2.6.difference_to_full.no_precedents.0, a4.ablation_raw_invented_v2.6.difference_to_full.no_precedents.1], fmt: "{0:+.3f} ({1:.4f})"}
+    - {id: rq4.raw.noprec, at: "5.4", text: "No precedents: fewer invented passages per draft than the full pipeline (Holm p)", printed: "1.5 fewer (p = 0.29)", expr: "[-v['rq4.raw.noprec.diff'][0], v['rq4.raw.noprec.diff'][1]]", fmt: "{0:.1f} fewer (p = {1:.2f})"}
+    - {id: rq4.past.min, at: "5.4", text: "Drafts with precedents claiming missing past offences: lowest share", printed: "64%", source: a4_v26_invented, where: {mode: no_legal_search}, value: past_offences_claim_share, fmt: "{0:%0}"}
+    - {id: rq4.past.max, at: "5.4", text: "... highest share", printed: "73%", source: a4_v26_invented, where: {mode: no_template}, value: past_offences_claim_share, fmt: "{0:%0}"}
+    - {id: rq4.past.twothirds, at: "Abstract; 5.4", text: "Drafts given precedents asserting a fact borrowed from them (lowest and highest share of the modes with precedents)", printed: "about two-thirds", expr: "[v['rq4.past.min'], v['rq4.past.max']]", check: "0.6 <= x[0] and x[1] <= 0.75", fmt: "{0:%0} to {1:%0}"}
+    - {id: rq4.past.noprec, at: "5.4; 6.4", text: "Drafts without precedents that claim past offences (printed 'No draft (0%)')", printed: "0%", source: a4_v26_invented, where: {"mode": "no_precedents"}, value: past_offences_claim_share, fmt: "{0:%0}"}
+    - {id: rq4.dev.notices.drawn, at: "5.4", text: "Development notices drawn for the improvement round", printed: "—", source: cfg_a4, key: improvement.dev_notices.n, fmt: "{0}"}
+    - {id: rq4.dev.notices.left, at: "5.4", text: "... left out of the scoring (D03, which the author rejected: DECISIONS.md)", printed: "—", source: a4_dev_selection, key: "len:params.exclude", fmt: "{0}"}
+    - {id: rq4.dev.notices, at: "5.4", text: "Development notices of the improvement round, as scored", printed: "five", expr: "v['rq4.dev.notices.drawn'] - v['rq4.dev.notices.left']", fmt: "{0:w}"}
+    - {id: rq4.dev.baseline, at: "5.4", text: "Development: invented estimate, baseline (printed '4.5 to 2.3', the premise rule's being rq4.dev.rule)", printed: "4.5", source: a4_dev_arms, where: {"arm": "baseline"}, value: invented_estimate, fmt: "{0:.1f}"}
+    - {id: rq4.dev.rule, at: "5.4", text: "... premise rule", printed: "2.3", source: a4_dev_arms, where: {arm: premise_rule}, value: invented_estimate, fmt: "{0:.1f}"}
+    - {id: rq4.dev.check, at: "5.4", text: "... premise check", printed: "2.8", source: a4_dev_arms, where: {arm: premise_check}, value: invented_estimate, fmt: "{0:.1f}"}
+    - {id: rq4.dev.sheet.parts, at: "5.4", text: "Development, fact sheet: invented estimate, recall", printed: "—", source: a4_dev_arms, where: {"arm": "case_facts"}, value: ["invented_estimate", "recall"], fmt: "{0:.1f} (recall {1:.2f})"}
+    - {id: rq4.dev.baseline.recall, at: "5.4", text: "... baseline recall", printed: "0.50", source: a4_dev_arms, where: {arm: baseline}, value: recall, fmt: "{0:.2f}"}
+    - {id: rq4.dev.sheet, at: "5.4", text: "Development, fact sheet: invented estimate (recall from the baseline's)", printed: "1.7 (recall 0.50 to 0.37)", expr: "[v['rq4.dev.sheet.parts'][0], v['rq4.dev.baseline.recall'], v['rq4.dev.sheet.parts'][1]]", fmt: "{0:.1f} (recall {1:.2f} to {2:.2f})"}
+    - {id: rq4.dev.all, at: "5.4", text: "... all three (recall)", printed: "1.5, with recall at 0.54", source: a4_dev_arms, where: {arm: all}, value: [invented_estimate, recall], fmt: "{0:.1f}, with recall at {1:.2f}"}
+    - {id: rq4.raw, at: "5.4", text: "Passages classified as invented per draft: without → with (notices lower)", printed: "6.1 to 2.7 (all 15)", source: review_a4, where: {metric: raw_invented}, value: [mean_a, mean_b, notices_lower_in_b], fmt: "{0:.1f} to {1:.1f} (all {2:d})"}
+    - {id: rq4.raw.reduction, at: "Abstract; 5.4; 6.4", text: "Reduction of the passages classified as invented", printed: "56%", source: review_summary, key: a4.raw_reduction, fmt: "{0:%0}"}
+    - {id: rq4.audit.v26, at: "5.4", text: "Audit confirmed invented: without / with the controls", printed: "7 of 13 / 2 of 13", source: review_summary, key: [a4.audited_invented.v2.6.0, a4.audited_invented.v2.6.1, a4.audited_invented.v2.7.0, a4.audited_invented.v2.7.1], fmt: "{0} of {1} / {2} of {3}"}
+    - {id: rq4.est, at: "5.4; Table 13", text: "Estimated invented facts per draft: without → with", printed: "3.3 to 0.4", source: a4_versions, where: {metric: estimated_invented}, value: [mean_a, mean_b], fmt: "{0:.1f} to {1:.1f}"}
+    - {id: rq4.est.reduction, at: "Abstract; 5.4; 6.4", text: "... reduction", printed: "88%", expr: "1 - v['rq4.est'][1] / v['rq4.est'][0]", fmt: "{0:%0}"}
+    - {id: rq4.est.interval, at: "Abstract; 5.4", text: "... interval with the uncertainty of both audits", printed: "59% to 97%", source: review_summary, key: [a4.estimated_reduction_interval.0, a4.estimated_reduction_interval.1], fmt: "{0:%0} to {1:%0}"}
+    - {id: rq4.est.sameshare, at: "5.4", text: "With the first audit's share applied to both runs", printed: "1.5", source: review_summary, key: a4.v2.7_estimate_with_v2.6_share, fmt: "{0:.1f}"}
+    - {id: rq4.full.v26, at: "5.4; 6.4; Figure 5", text: "Full pipeline, invented estimate without the controls (printed '3.7 and 0.4', with being rq4.full.v27)", printed: "3.7", source: a4_v26_invented, where: {"mode": "full"}, value: estimated_invented, fmt: "{0:.1f}"}
+    - {id: rq4.full.v27, at: "5.4; Figure 5", text: "... with the controls", printed: "0.4", source: a4_v27_invented, where: {mode: full}, value: estimated_invented, fmt: "{0:.1f}"}
+    - {id: rq4.noprec.v26, at: "6.4", text: "Drafts without precedents: estimate (no controls)", printed: "2.9", source: a4_v26_invented, where: {mode: no_precedents}, value: estimated_invented, fmt: "{0:.1f}"}
+    - {id: rq4.single.v26, at: "6.4", text: "Single prompt: estimate (no controls)", printed: "2.5", source: a4_v26_invented, where: {mode: single_prompt}, value: estimated_invented, fmt: "{0:.1f}"}
+    - {id: rq4.markers.n.all, at: "5.4", text: "Full-pipeline drafts with the controls", printed: "—", source: a4_v27_scores, where: {mode: full}, agg: count, value: notice_id, fmt: "{0}"}
+    - {id: rq4.markers.n.written, at: "5.4", text: "... written (not lost)", printed: "—", source: a4_v27_scores, where: {mode: full, lost: false}, agg: count, value: notice_id, fmt: "{0}"}
+    - {id: rq4.markers, at: "5.4; 6.4", text: "[VERIFICAR] markers per written full-pipeline draft, with the controls (printed '3.4 markers per full-pipeline draft')", printed: "3.4", source: review_summary, key: a4.verify_markers_per_written_draft_v2.7.full, fmt: "{0:.1f}"}
+    - {id: rq4.markers.drafts, at: "5.4", text: "Full-pipeline drafts with the controls: all, written", printed: "—", expr: "[v['rq4.markers.n.all'], v['rq4.markers.n.written']]", fmt: "{0} drafts, {1} written"}
+    - {id: rq4.markers.with.lost, at: "5.4", text: "Markers per full-pipeline draft with the lost drafts counted as zero (the 3.1 the manuscript printed until 2027-01-01)", printed: "—", expr: "v['rq4.markers'] * v['rq4.markers.n.written'] / v['rq4.markers.n.all']", fmt: "{0:.2f}"}
+    - {id: rq4.recall, at: "5.4; 6.4", text: "Argument recall without → with the controls", printed: "0.51 to 0.47", source: review_a4, where: {"metric": "recall"}, value: ["mean_a", "mean_b"], fmt: "{0:.2f} to {1:.2f}"}
+    - {id: rq4.recall.p, at: "5.4; 6.4", text: "... the difference is not significant (Holm p)", printed: "not significant", source: review_a4, where: {"metric": "recall"}, value: p_holm, check: "x[0] >= 0.05", fmt: "Holm p = {0:p}"}
+    - {id: rq4.persuasive, at: "5.4", text: "With the controls: persuasiveness full vs no legal search (Holm p)", printed: "2.22 against 2.47, Holm p = 0.020", source: a4_v27_ablation, where: {metric: judge_a_persuasiveness, analysis: main}, value: [mean_full, mean_no_legal_search, holm_p_no_legal_search], fmt: "{0:.2f} against {1:.2f}, Holm p = {2:p}"}
+    - {id: rq4.fidelity, at: "5.4", text: "With the controls: fidelity full vs no template (Holm p)", printed: "2.22 against 2.64, p = 0.019", source: a4_v27_ablation, where: {metric: judge_a_fidelity_to_facts, analysis: main}, value: [mean_full, mean_no_template, holm_p_no_template], fmt: "{0:.2f} against {1:.2f}, p = {2:p}"}
+    - {id: rq4.lost, at: "5.4", text: "Drafts lost with the controls", printed: "12", source: a4_v27_scores, where: {}, agg: sum, value: lost, fmt: "{0:d}"}
+    - {id: rq4.written, at: "5.4", text: "Drafts written with the controls, of", printed: "213 of 225", expr: "[v['rq4.drafts'] - v['rq4.lost'], v['rq4.drafts']]", fmt: "{0:d} of {1:d}"}
+    - {id: rq4.lost.v26, at: "5.4", text: "... without the controls", printed: "12", source: a4_v26_scores, where: {}, agg: sum, value: lost, fmt: "{0:d}"}
+    - {id: rq4.citations, at: "5.4", text: "With the controls: precedent citations", printed: "1,306", source: a4_v27_scores, where: {lost: false}, agg: sum, value: n_citations, fmt: "{0:,.0f}"}
+    - {id: rq4.cit.notsupplied, at: "5.4", text: "... citing a corpus decision not supplied", printed: "Three", source: a4_v27_scores, where: {"lost": false}, agg: sum, value: cited_corpus_not_supplied, fmt: "{0:W}"}
+    - {id: rq4.cit.mismatch.parts, at: "5.4", text: "... decision number not matching (mismatch + unresolved)", printed: "—", source: a4_v27_scores, where: {"lost": false}, agg: sum, value: ["ruling_process_mismatch", "ruling_unresolved"], fmt: "{0:d} + {1:d}"}
+    - {id: rq4.cit.mismatch, at: "5.4", text: "... decision number not matching (mismatch + unresolved)", printed: "three", expr: "sum(v['rq4.cit.mismatch.parts'])", fmt: "{0:w}"}
+    - {id: rq4.cit.v26, at: "5.4", text: "Without the controls: citations of a proceeding absent from the corpus", printed: "three", source: a4_v26_scores, where: {"lost": false}, agg: sum, value: process_not_in_corpus, fmt: "{0:w}"}
+    - {id: rq4.statutes, at: "5.4", text: "With the controls: statute references tied to an act (found, in range, beyond)", printed: "—", source: a4_v27_scores, where: {"lost": false}, agg: sum, value: ["statute_found", "statute_in_range", "statute_beyond"], fmt: "{0:,.0f} + {1:d} + {2:d}"}
+    - {id: rq4.statutes.total, at: "5.4", text: "... as one count", printed: "2,217", expr: "sum(v['rq4.statutes'])", fmt: "{0:,.0f}"}
+    - {id: rq4.statutes.beyond, at: "5.4", text: "... beyond the act's last article", printed: "one", expr: "v['rq4.statutes'][2]", fmt: "{0:w}"}
+    - {id: rq4.statutes.unchecked, at: "5.4", text: "... references that could not be checked (unknown act + no act)", printed: "—", source: a4_v27_scores, where: {"lost": false}, agg: sum, value: ["statute_unknown_act", "statute_no_act"], fmt: "{0:d} + {1:d}"}
+    - {id: rq4.statutes.unchecked.total, at: "5.4", text: "... as one count", printed: "722", expr: "sum(v['rq4.statutes.unchecked'])", fmt: "{0:,.0f}"}
+    - {id: rq4.mistral.fid, at: "5.4", text: "Mistral fidelity without → with (notices lower, p)", printed: "4.82 to 4.62; lower in 13 notices, p = 0.003", source: review_a4, where: {metric: judge_b_fidelity_to_facts}, value: [mean_a, mean_b, notices_lower_in_b, wilcoxon_p], fmt: "{0:.2f} to {1:.2f}; lower in {2:d} notices, p = {3:p}"}
+    - {id: rq4.alpha, at: "5.4", text: "Ordinal alpha GPT-5.4 vs Mistral, legal accuracy (with the controls)", printed: "−0.75", source: a4_v27_agreement, where: {criterion: legal_accuracy}, value: alpha_ordinal, fmt: "{0:.2f}"}
 
-# ------------------------------------------------------------------------------------------------ A6
-- id: a6
-  title: A6 — latency and cost of version 2 as deployed
-  claim: >-
-    As deployed, JurisMap answers interactively except for the defense draft, which takes about two minutes; a draft costs
-    about four chat answers. The fact controls cost about 17 s per draft; dropping the legal search saves about 28 s.
-  caveats:
-    - A local server calling the cloud APIs, one request at a time, on one evening; not production Cloud Run, not concurrent users.
-    - Google Search grounding queries (full mode only) are not in the costs.
-  numbers:
-    - {id: a6.map, text: "Map view, latency p50 / p95 (s)", source: a6_latency, where: {unit: map_view}, value: [latency_p50_s, latency_p95_s], fmt: "{0:.1f} / {1:.1f}"}
-    - {id: a6.upload, text: "Case upload, latency p50 / p95 (s); cost", source: a6_latency, where: {unit: case_upload}, value: [latency_p50_s, latency_p95_s, usd_mean], fmt: "{0:.1f} / {1:.1f}; {2:usd}"}
-    - {id: a6.chat, text: "Chat, latency p50 / p95 (s); cost", source: a6_latency, where: {unit: chat}, value: [latency_p50_s, latency_p95_s, usd_mean], fmt: "{0:.1f} / {1:.1f}; {2:usd}"}
-    - {id: a6.defense, text: "Defense draft as deployed, latency p50 (95% CI) / p95 (s); cost", source: a6_latency, where: {unit: v2.7_deployed}, value: [latency_p50_s, latency_p50_ci_low_s, latency_p50_ci_high_s, latency_p95_s, usd_mean], fmt: "{0:.1f} ({1:.1f} to {2:.1f}) / {3:.1f}; {4:usd}"}
-    - {id: a6.defense.ok, text: "Defense drafts written as deployed", source: a6_latency, where: {unit: v2.7_deployed}, value: [ok, calls], fmt: "{0:d} of {1:d}"}
-    - {id: a6.controls, text: "v2.7 − v2.6, full pipeline: median difference (s), rounds slower, Holm p", source: a6_paired, where: {arm: v2.7_full, against: v2.6_full}, value: [median_difference_s, share_of_rounds_slower, rounds, wilcoxon_p_holm], fmt: "{0:+.1f} s; slower in {1:%0} of {2:d} rounds; p = {3:p}"}
-    - {id: a6.nosearch, text: "Deployed − v2.7 full (no legal search): median difference (s), Holm p", source: a6_paired, where: {arm: v2.7_deployed, against: v2.7_full}, value: [median_difference_s, wilcoxon_p_holm], fmt: "{0:+.1f}; p {1:p}"}
+# Numbers of the manuscript that come from the literature, not from this study (not traced by design).
+literature:
+  - "1: 159, 240 and 348 sanctioning cases (2022-2024) and +26% (2025), SUSEP (2025, 2026)"
+  - "1, 2.3: 58% to 88% (Dahl et al., 2024); 17% to 33% and 43% (Magesh et al., 2025)"
+  - "1, 2.1: three experts, 1,225 pairs, 50 cases, 0-5 scale (Mentzingen et al., 2024)"
+  - "2.1: MAP 0.129 against 0.109 (Arora et al., 2020); over 40% (Makawana & Mehta, 2023); 107 queries (LeCaRD); Recall@10 5.0, 7.0, 40.4, 68.7 (Zheng et al., 2025); 21 and 13 studies (Mentzingen et al., 2023); 16,045 decisions and 150 queries (JurisTCU); 14,469 documents and 46 queries (NormasTCU); kappa 0.32 to 0.53 (Fernandes et al., 2027)"
+  - "2.2: 29 studies, three tested with users (Mentzingen et al., 2025b); about 110,000 judgments (Kondo et al., 2023)"
+  - "2.3: 26.5% to 5.3% (Siddhu et al., 2026); more than 60% (Han et al., 2025)"
+  - "2.4: kappa 0.88 (Strąk et al., 2026); 0.79 and 0.64 (Pacheco et al., 2025); twelve judges and two raters (Kott et al., 2026)"
+  - "3.2: about 42% lower embedding cost (Mentzingen et al., 2025a); 6.1: mAR 0.698 (Mentzingen et al., 2025a)"
+  - "3.1: ten counselors, half appointed by government (the council's composition, a legal fact)"
 
-# ------------------------------------------------------------------------------------------------ C3
-- id: release
-  title: C3 — the evaluation is reproducible from the release
-  claim: >-
-    Every table and figure of A1–A6 is rebuilt from the released data, and this was checked in a fresh copy with the
-    network blocked; the reference pipeline reproduces version 2's retrieval vectors and map with public libraries.
-  caveats:
-    - The system's own outputs, the judges' calls (outside 114 cache entries) and the private material (SUSEP, questionnaire) are not reproducible from the release; they are released as outputs or aggregates.
-  numbers:
-    - {id: rel.data, text: "Data files matching their hashes", source: release_verify, key: verify_data.output, fmt: "{0}"}
-    - {id: rel.tests, text: "Tests in the fresh copy", source: release_verify, key: pytest.summary, fmt: "{0}"}
-    - {id: rel.reruns, text: "Analysis runs reproduced exactly / differing for a known reason", source: release_verify, key: ["rerun_counts.reproduced", "rerun_counts.differs (known reason)"], fmt: "{0} / {1}"}
-    - {id: rel.fusion, text: "Reference pipeline: largest difference between stored and recomputed fused vectors", source: release_reference, key: offline.fusion.max_abs_difference, fmt: "{0:.0e}"}
-    - {id: rel.embedding, text: "Reference pipeline: decisions re-embedded through Vertex AI, minimum cosine to the stored vector", source: release_reference, key: online.embedding.min_cosine_fused, fmt: "{0:.1f}"}
-
-# Results that exist but carry no claim of the paper (the author's rule: leave them out rather than report them weakly).
+# Results that exist but carry no claim of the paper (left out rather than reported weakly).
 not_claimed:
-  - "A1 on the SUSEP gold standard (results/a1_retrieval_susep.csv): local open models only (ground rule 1), 50 cases, overlapping intervals; it does not compare the two versions."
-  - "A3 and the SUSEP experts' similarity ratings: dropped from the paper (DECISIONS 2026-10-11); internal, not in results/."
-  - "A5 completeness (coverage of reference points): not reported (DECISIONS 2026-10-18)."
-  - "The answer-level hallucination rate of the plan (A3, A5): near 1 at every setting; unsupported claims per answer is reported instead."
-  - "v2.5 against v2.6 on the evaluated set (PHASE_6_1C_SUMMARY.md): descriptive only; the strategy was chosen on the development sets."
-  - "Latency of v2.6 against v2.7 in Phase 8: not comparable (different run conditions); A6's interleaved comparison replaces it."
+  - "A1 on the SUSEP gold standard (scripts/47): local open models only, 50 cases; it does not compare the methods the paper reports, and its results are not released."
+  - "A5 completeness by context size: more than half of the reference lists sampled for the other sizes failed the author's check (Section 5.3); scripts/102 (repair of the reference lists) is not released."
+  - "The answer-level hallucination rate (A3, A5): near 1 at every setting; unsupported claims per answer is reported instead."
+  - "A6 latency and cost of the deployed system (results/a6_*.csv): not reported in this paper."
+  - "Version 1's expert study (B2, B3): not reported, and left out of the release (no ethics approval or documented consent)."

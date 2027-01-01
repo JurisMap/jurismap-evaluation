@@ -1,0 +1,124 @@
+{
+  "run_id": "20261229T165455Z-cdb895e0",
+  "script": "101_usefulness_pool",
+  "argv": [
+    "scripts/101_usefulness_pool.py",
+    "--score"
+  ],
+  "models": {},
+  "params": {
+    "step": "score"
+  },
+  "seeds": {
+    "bootstrap": 20260926
+  },
+  "inputs": [
+    {
+      "path": "/mnt/user-data/folders/JurisMap/eval/results/a1_usefulness_pool.xlsx",
+      "sha256": "bceee93c86b95074119fc678cc57dfbaf5351aed09e06d916994538b084e1724"
+    },
+    {
+      "path": "/mnt/user-data/folders/JurisMap/eval/data/v2/a1_usefulness/key.csv",
+      "sha256": "a0760e2c3689f462960a5254c8714cfe8b92b928300bd9a592d161088e78b2b4"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "/mnt/user-data/folders/JurisMap/eval/results/a1_usefulness_scores.csv",
+      "sha256": "063f3a5176d28b1452e9094d65cf421bdae9617cc0c7122a32c00c480d1e15e0",
+      "bytes": 516
+    },
+    {
+      "path": "/mnt/user-data/folders/JurisMap/eval/results/a1_usefulness_by_label.csv",
+      "sha256": "8c2221c1d1a5f968dce6ece3d3732b0d5e9af7587a1026e3071ed6147c37b82d",
+      "bytes": 308
+    }
+  ],
+  "summary": {},
+  "started_utc": "2026-12-29T16:54:55.938+00:00",
+  "git": {
+    "eval": {
+      "path": "/mnt/user-data/folders/JurisMap/eval",
+      "sha": "e0a1cdb8929e795507e30aaa37b37c282ebb6898",
+      "branch": "main",
+      "tag": null,
+      "dirty": true
+    },
+    "backend": {
+      "path": "/mnt/user-data/folders/JurisMap/app/backend",
+      "sha": "c2980b8c86346d83c10ff28effc028b5be7311b3",
+      "branch": "main",
+      "tag": "v2.7",
+      "dirty": false
+    },
+    "frontend_v2": {
+      "path": "/mnt/user-data/folders/JurisMap/app/frontend/jurismap-react-app",
+      "sha": "87880922b4f0104b1c3dbaec7470ce50167a680c",
+      "branch": "main",
+      "tag": null,
+      "dirty": false
+    },
+    "frontend_v1": {
+      "path": "/mnt/user-data/folders/JurisMap/frontend_old",
+      "sha": "8183c0da1c08d7793fddaaafb894ab61114c61b2",
+      "branch": "legacy/streamlit-v1",
+      "tag": null,
+      "dirty": true
+    },
+    "scrapers": {
+      "path": "/mnt/user-data/folders/JurisMap/scrapers",
+      "sha": "c5527ef9f1259ca97681aadc01c411bd4fb96299",
+      "branch": "main",
+      "tag": "v2.7-eval-frozen",
+      "dirty": false
+    }
+  },
+  "config_hash": {
+    "combined": "595326c277c3647146e6df499be3ec0ab290d4942fd2846c9a24277b976f1f4a",
+    "files": {
+      "a1_candidates.yaml": "7ba7e026ae9b05074c0981aef94373530cd191b129fe70a9969e70ad2626f94d",
+      "a1_labels.yaml": "562f4ba802bfd2078bcf4c0ed6868eb4b8c01e0acbfaeb27e27c19a19daf397a",
+      "a1_methods.yaml": "2a23b67d05658e2ace4f734d938e481b30a4486ff3b03daee02f27ddaa8b479c",
+      "a1_taxonomy.yaml": "bb7b0b24a51462e7ab95be6fffc793dddbb0fdc8c2258e44efa0b017e2d960e6",
+      "a2_candidates.yaml": "adef29c08b96f5d377a24ad71381a5fd238672b9427cfd21200aade4b501a2bb",
+      "a2_map.yaml": "39fd2c6bd57bcc5d9537f4a4c78a3700984bd59b607df76a2d4194ba0bbdd73e",
+      "a3_candidates.yaml": "7dbc4473fde6174b5587f2d0ee0801118887188d5f0162d87069320101148066",
+      "a3_chatbot.yaml": "38b047751cf7b7d6dbc0639324fcd595a21f4076dd27cd97bc0386bcc09de7a8",
+      "a4_drafting.yaml": "782ed48b6dc2ed960e66310d5f4bca42f071eca1d958f008b8adb50c757dce37",
+      "a5_context_size.yaml": "6e65baea71394c698c9a9fdf83dae4e3847094a0394c3cc68cab556f9a12ed40",
+      "a6_latency_cost.yaml": "af2e5d3399d174b54e46ccf172b344d6be346e340565c3808ee50aee1052d2e4",
+      "b3_codebook.yaml": "b8a1f818413d9955a04f4becf2f53982549729afab61a305dd0a1d6658afd34a",
+      "models.yaml": "aa0a09241b1686a943dfc5341a089b95be2126d901b9022e10186ef7a3768599",
+      "paper_assets.yaml": "5028d9a5aadf4a5c740e288cd248a3b66fbcca3b75c657035fef470422bd144e",
+      "paper_numbers.yaml": "d99893c8e1a4c98a5ae7d2a7a3493eed7e92f0c6b181e7c48d1a01fdbb221092",
+      "paths.yaml": "b538340a81dfdfbce2d54be53a5e9c8b6df384d921a15cad42fa8cc6ddc38c4b",
+      "prices.yaml": "1f9a6fc789d9eb0e3a76991d847972ed11b93836aa94b3c447b7f5351e3a9aab",
+      "prompt_privacy.yaml": "84feef8c93bb9ec029f2747650ff0495ab5681e4d28ae38773e47f4fd9a1e47e",
+      "release.yaml": "33d8c9fab2b0b91fb7a167ddff3941bf8bba7baae0f205c42fd026a278d763c0",
+      "seeds.yaml": "2ff85f9574ce585b9d825e5d4d3b9ebbdb00761ead36361440835c3143cd9421",
+      "v2.1_freeze.json": "e457af1b02bf6c631ea514ebd6fc25cd99a059704fa2d18f3888eb92119846de",
+      "v2.2_freeze.json": "37b912a3d2631129bb5fbdd6f05991ef59d426a7bf4c33e9e9ed9517322f28b5",
+      "v2.3_freeze.json": "ea357de13985f8119d7739a520cdec75acb1fab3127ba642cee196b67521cdab",
+      "v2.4_freeze.json": "778e449dc7496d51bef972038e396e8d16e21eee162473eb0188bfc97eecf400",
+      "v2.5_freeze.json": "4c5e86979cde029a5050b9f9b4002ded4bdc84bb2aa4fc8f6ff131dbacd9e908",
+      "v2.6_freeze.json": "a9a20fd816c70fcf93aff54526b400a4eccc8a758e20d39485e25e300b7d33d1",
+      "v2.7_freeze.json": "91614ad52bfc09640a22cfb3b907880606b4879b560e204b2dc3793be7374a06",
+      "v2_freeze.json": "c71f13f49d320ecec4c6003ff073c83ae60c99019ab0ea1d456116d4344fb3e3"
+    }
+  },
+  "python": {
+    "version": "3.10.12 (main, Dec  2 2026, 15:13:05) [GCC 11.4.0]",
+    "executable": "<hosted environment>/bin/python",
+    "platform": "Linux-6.8.0-149-generic-aarch64-with-glibc2.35"
+  },
+  "ended_utc": "2026-12-29T16:54:58.179+00:00",
+  "status": "ok",
+  "packages": [
+    "cloudpickle==3.1.3",
+    "joblib==1.6.0",
+    "pyarrow==25.0.1",
+    "scikit-learn==1.7.2",
+    "scipy==1.15.3",
+    "threadpoolctl==3.8.0"
+  ]
+}
